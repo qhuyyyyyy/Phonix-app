@@ -162,6 +162,8 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <label style="font-size:13px;color:var(--mut)">Tên máy chủ</label>
     <div style="display:flex;gap:8px;margin:8px 0 14px"><input id="cfgname" style="flex:1">
       <button id="cfgrename">Đổi tên</button></div>
+    <label style="font-size:13px;color:var(--mut)">Ảnh đại diện máy chủ</label>
+    <div style="margin:8px 0 14px"><input type="file" id="cfgavatar" accept="image/*" style="width:100%"></div>
     <label style="font-size:13px;color:var(--mut)">Mã mời</label>
     <div style="display:flex;gap:8px;margin:8px 0 14px"><input id="cfginvite" readonly style="flex:1">
       <button id="cfgcopy">Sao chép</button></div>
@@ -169,7 +171,14 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <div id="cfgchannels" style="margin:8px 0 14px"></div>
     <div style="display:flex;gap:8px;margin-bottom:14px"><input id="cfgnewchan" placeholder="Tên kênh mới" style="flex:1">
       <button id="cfgaddchan">Tạo kênh</button></div>
-    <label style="font-size:13px;color:var(--mut)">Thành viên, role, ban</label>
+    <label style="font-size:13px;color:var(--mut)">Luật máy chủ</label>
+    <textarea id="cfgrules" rows="3" style="width:100%;margin:8px 0;background:#1e1f22;color:#dbdee1;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:10px" placeholder="Ví dụ: Không spam, không lừa đảo..."></textarea>
+    <button id="cfgsaverules" style="width:100%;justify-content:center;margin-bottom:14px">Lưu luật</button>
+    <label style="font-size:13px;color:var(--mut)">Role tuỳ chỉnh</label>
+    <div id="cfgroles" style="margin:8px 0"></div>
+    <div style="display:flex;gap:8px;margin-bottom:14px"><input id="cfgnewrole" placeholder="Tên role mới, ví dụ Mod" style="flex:1">
+      <button id="cfgaddrole">Tạo role</button></div>
+    <label style="font-size:13px;color:var(--mut)">Thành viên, role, cấm chat, kick, ban</label>
     <div id="cfgmembers" style="margin:8px 0 14px"></div>
     <button class="ghost" style="width:100%;justify-content:center;background:#3f4248"
       onclick="document.getElementById('servercfg').style.display='none'">Đóng</button>
@@ -391,12 +400,14 @@ function renderRail(){
   $("#railservers").innerHTML=social.servers.filter(sv=>sv.members.includes(me.name))
     .map(sv=>`<div class="srv" data-rail-sv="${sv.id}" title="${esc(sv.name)}"
       style="background:#313338;color:#fff;font-weight:700;font-size:15px;cursor:pointer;
-      display:grid;place-items:center">${esc(sv.name.trim().split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase())}</div>`).join("");
+      display:grid;place-items:center;overflow:hidden">${sv.avatar
+        ?`<img src="${sv.avatar}" style="width:100%;height:100%;object-fit:cover">`
+        :esc(sv.name.trim().split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase())}</div>`).join("");
   document.querySelectorAll("[data-rail-sv]").forEach(b=>b.onclick=()=>{
     const sv=social.servers.find(x=>x.id===b.dataset.railSv);if(sv)enterServer(sv);});
 }
 function renderChannels(sv){
-  const chs=sv.channels&&sv.channels.length?sv.channels:["chung","game","mmo"];
+  const chs=sv.channels&&sv.channels.length?sv.channels:["chung"];
   $("#dynchannels").innerHTML=chs.map(c=>
     `<div class="chan" data-dyn="${esc(c)}"># ${esc(c)}</div>`).join("");
   document.querySelectorAll("[data-dyn]").forEach(b=>b.onclick=()=>
@@ -616,7 +627,7 @@ function applyLang(){
 }
 langSel.onchange=()=>{lang=langSel.value;applyLang();
 // Màn Welcome lần đầu mở app, theo ngôn ngữ máy. Bấm Install mới vào đăng nhập.
-if(!localStorage.getItem("phonix_installed")){
+if(!localStorage.getItem("phonix_installed")&&!document.cookie.includes("phonix_installed=1")){
   const W={vi:["Chào mừng đến với Phonix","Một giải pháp thay thế nền tảng nhắn tin. Nhẹ, gọn, tối giản.","Cài đặt"],
     en:["Welcome to Phonix","A lighter way to message. Small, simple, minimal.","Install"],
     ja:["Phonixへようこそ","軽くてシンプルなメッセージアプリ。","インストール"],
@@ -637,12 +648,12 @@ if(!localStorage.getItem("phonix_installed")){
     let p=0;const steps=["Phonix core","Giao diện","Âm thanh & camera","Ngôn ngữ","Hoàn tất"];
     const iv=setInterval(()=>{p+=20;$("#wfill").style.width=p+"%";
       $("#wstatus").textContent=steps[Math.min(4,p/20-1)]+" · "+p+"%";
-      if(p>=100){clearInterval(iv);localStorage.setItem("phonix_installed","1");
+      if(p>=100){clearInterval(iv);localStorage.setItem("phonix_installed","1");document.cookie="phonix_installed=1;max-age=31536000;path=/";
         setTimeout(()=>$("#welcome").style.display="none",350);}},260);};
 }};
 applyLang();
 // Màn Welcome lần đầu mở app, theo ngôn ngữ máy. Bấm Install mới vào đăng nhập.
-if(!localStorage.getItem("phonix_installed")){
+if(!localStorage.getItem("phonix_installed")&&!document.cookie.includes("phonix_installed=1")){
   const W={vi:["Chào mừng đến với Phonix","Một giải pháp thay thế nền tảng nhắn tin. Nhẹ, gọn, tối giản.","Cài đặt"],
     en:["Welcome to Phonix","A lighter way to message. Small, simple, minimal.","Install"],
     ja:["Phonixへようこそ","軽くてシンプルなメッセージアプリ。","インストール"],
@@ -663,7 +674,7 @@ if(!localStorage.getItem("phonix_installed")){
     let p=0;const steps=["Phonix core","Giao diện","Âm thanh & camera","Ngôn ngữ","Hoàn tất"];
     const iv=setInterval(()=>{p+=20;$("#wfill").style.width=p+"%";
       $("#wstatus").textContent=steps[Math.min(4,p/20-1)]+" · "+p+"%";
-      if(p>=100){clearInterval(iv);localStorage.setItem("phonix_installed","1");
+      if(p>=100){clearInterval(iv);localStorage.setItem("phonix_installed","1");document.cookie="phonix_installed=1;max-age=31536000;path=/";
         setTimeout(()=>$("#welcome").style.display="none",350);}},260);};
 }
 fetch("/api/version").then(r=>r.json()).then(d=>{
@@ -682,9 +693,14 @@ $("#newchan").onclick=()=>{
 $("#serversettings").onclick=()=>{
   const sv=social.servers.find(x=>x.id===currentServer);if(!sv)return;
   $("#cfgname").value=sv.name;$("#cfginvite").value=sv.id;
-  const chs=sv.channels&&sv.channels.length?sv.channels:["chung","game","mmo"];
+  const chs=sv.channels&&sv.channels.length?sv.channels:["chung"];
   $("#cfgchannels").innerHTML=chs.map(c=>`<div class="mem"># ${esc(c)}
-    <button data-delchan="${esc(c)}" style="margin-left:auto;padding:4px 10px;background:#da373c">Xoá kênh</button></div>`).join("");
+    <span style="margin-left:auto;display:flex;gap:6px">
+    <button data-lockchan="${esc(c)}" style="padding:4px 10px;background:#3f4248">${(sv.locked||[]).includes(c)?"Mở khoá chat":"Khoá chat kênh"}</button>
+    <button data-delchan="${esc(c)}" style="padding:4px 10px;background:#da373c">Xoá kênh</button></span></div>`).join("");
+  document.querySelectorAll("[data-lockchan]").forEach(b=>b.onclick=()=>{
+    sendSocial("channel_lock",sv.id+"|"+b.dataset.lockchan);
+    setTimeout(()=>$("#serversettings").onclick(),350);});
   document.querySelectorAll("[data-delchan]").forEach(b=>b.onclick=()=>{
     sendSocial("channel_delete",sv.id+"|"+b.dataset.delchan);
     setTimeout(()=>$("#serversettings").onclick(),350);});
@@ -693,15 +709,39 @@ $("#serversettings").onclick=()=>{
     return `<div class="mem">${esc(m)}<span style="color:var(--mut);font-size:13px">· ${role}</span>
     ${m!==me.name?`<span style="margin-left:auto;display:flex;gap:6px">
       <button data-cfgrole="${esc(m)}" style="padding:4px 10px">${role==="Admin"?"Hạ quyền":"Lên Admin"}</button>
+      <button data-cfgmute="${esc(m)}" style="padding:4px 10px;background:#3f4248">${(sv.muted||[]).includes(m)?"Bỏ cấm chat":"Cấm chat"}</button>
+      <button data-cfgkick="${esc(m)}" style="padding:4px 10px;background:#3f4248">Kick</button>
       <button data-cfgban="${esc(m)}" style="padding:4px 10px;background:#da373c">Ban</button></span>`:""}</div>`;}).join("");
   document.querySelectorAll("[data-cfgrole]").forEach(b=>b.onclick=()=>{
     const m=b.dataset.cfgrole,cur=sv.roles&&sv.roles[m]==="admin";
     sendSocial("server_role",sv.id+"|"+m+"|"+(cur?"member":"admin"));
     setTimeout(()=>$("#serversettings").onclick(),350);});
+  $("#cfgrules").value=sv.rules||"";
+  $("#cfgroles").innerHTML=(sv.custom_roles||[]).map(r=>
+    `<span style="display:inline-block;background:#2b2d31;color:${r.color};border-radius:8px;padding:4px 10px;margin:0 6px 6px 0;font-size:13px">${esc(r.name)}</span>`).join("")
+    ||'<span style="color:var(--mut);font-size:13px">Chưa có role tuỳ chỉnh.</span>';
+  document.querySelectorAll("[data-cfgmute]").forEach(b=>b.onclick=()=>{
+    sendSocial("member_mute",sv.id+"|"+b.dataset.cfgmute);
+    setTimeout(()=>$("#serversettings").onclick(),350);});
+  document.querySelectorAll("[data-cfgkick]").forEach(b=>b.onclick=()=>{
+    sendSocial("member_kick",sv.id+"|"+b.dataset.cfgkick);
+    setTimeout(()=>$("#serversettings").onclick(),350);});
   document.querySelectorAll("[data-cfgban]").forEach(b=>b.onclick=()=>{
     sendSocial("server_ban",sv.id+"|"+b.dataset.cfgban);
     setTimeout(()=>$("#serversettings").onclick(),350);});
   $("#servercfg").style.display="grid";};
+$("#cfgavatar").onchange=e=>{
+  const f=e.target.files[0];if(!f||!currentServer)return;
+  const img=new Image();img.onload=()=>{
+    const c=document.createElement("canvas");c.width=c.height=128;
+    c.getContext("2d").drawImage(img,0,0,128,128);
+    sendSocial("server_avatar",currentServer+"|"+c.toDataURL("image/png"));};
+  img.src=URL.createObjectURL(f);};
+$("#cfgsaverules").onclick=()=>{if(currentServer)
+  sendSocial("server_rules",currentServer+"|"+$("#cfgrules").value);};
+$("#cfgaddrole").onclick=()=>{const v=$("#cfgnewrole").value.trim();
+  if(v&&currentServer){sendSocial("role_create",currentServer+"|"+v);$("#cfgnewrole").value="";
+  setTimeout(()=>$("#serversettings").onclick(),350);}};
 $("#cfgrename").onclick=()=>{const v=$("#cfgname").value.trim();
   if(v&&currentServer)sendSocial("server_rename",currentServer+"|"+v);};
 $("#cfgcopy").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText($("#cfginvite").value);

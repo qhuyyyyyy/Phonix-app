@@ -102,10 +102,18 @@ struct AuthReq {
 
 fn issue_token(app: &App, username: &str) -> String {
     let token = rand_hex(32);
+    let hash = sha256_hex(&token);
     app.sessions
         .lock()
         .unwrap()
-        .insert(sha256_hex(&token), username.to_string());
+        .insert(hash.clone(), username.to_string());
+    // Lưu phiên xuống đĩa: đăng nhập một lần trên thiết bị, mở lại app không hỏi nữa.
+    let mut store = app.store.lock().unwrap();
+    if store.get("sessions").is_none() {
+        store["sessions"] = json!({});
+    }
+    store["sessions"][&hash] = json!(username);
+    save_store(&store);
     token
 }
 
@@ -344,10 +352,12 @@ async fn login(State(app): State<App>, Json(req): Json<AuthReq>) -> impl IntoRes
 fn desktop_shortcut() {
     // Lần đầu chạy exe: tạo icon Phonix ngoài Desktop, bấm vào là mở app.
     if let Ok(exe) = std::env::current_exe() {
+        let dir = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let ico = dir.join("phonix.ico");
+        let _ = std::fs::write(&ico, include_bytes!("../assets/phonix.ico"));
         let script = format!(
-            "$d=[Environment]::GetFolderPath('Desktop');$l=Join-Path $d 'Phonix.lnk';             if(-not (Test-Path $l)){{$w=New-Object -ComObject WScript.Shell;             $s=$w.CreateShortcut($l);$s.TargetPath='{}';$s.WorkingDirectory='{}';             $s.Description='Phonix';$s.Save()}}",
-            exe.display(),
-            exe.parent().map(|p| p.display().to_string()).unwrap_or_default()
+            "$d=[Environment]::GetFolderPath('Desktop');$l=Join-Path $d 'Phonix.lnk';             $w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut($l);             $s.TargetPath='{}';$s.WorkingDirectory='{}';$s.IconLocation='{}';             $s.Description='Phonix';$s.Save()",
+            exe.display(), dir.display(), ico.display()
         );
         let _ = std::process::Command::new("powershell")
             .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
@@ -365,9 +375,20 @@ async fn main() {
         users: Arc::new(Mutex::new(HashMap::new())),
         next_id: Arc::new(AtomicU64::new(1)),
         store: Arc::new(Mutex::new(load_store())),
-        sessions: Arc::new(Mutex::new(HashMap::new())),
+        sessions: Arc::new(Mutex::new(HashMap::new())), // nạp từ đĩa ngay dưới
         login_fails: Arc::new(Mutex::new(HashMap::new())),
     };
+    {
+        let store = app.store.lock().unwrap();
+        if let Some(saved) = store["sessions"].as_object() {
+            let mut sessions = app.sessions.lock().unwrap();
+            for (hash, user) in saved {
+                if let Some(u) = user.as_str() {
+                    sessions.insert(hash.clone(), u.to_string());
+                }
+            }
+        }
+    }
     let router = Router::new()
         .route("/", get(|| async { Html(INDEX) }))
         .route("/health", get(|| async { "ok" }))
@@ -524,6 +545,22 @@ async fn handle_socket(socket: WebSocket, app: App) {
                                     b.iter().any(|x| x == &user["name"]))))
                         };
                         if banned { continue; }
+                        let silenced = {
+                            let store = app.store.lock().unwrap();
+                            store["servers"].as_array().is_some_and(|list| list.iter().any(|sv| {
+                                if sv["id"] != sid { return false; }
+                                let is_admin = sv["owner"] == user["name"]
+                                    || sv["roles"][user["name"].as_str().unwrap_or("")].as_str() == Some("admin");
+                                if is_admin { return false; }
+                                let muted = sv["muted"].as_array().is_some_and(|b|
+                                    b.iter().any(|x| x == &user["name"]));
+                                let chan_name = chan.split(':').nth(1).unwrap_or("");
+                                let locked = sv["locked"].as_array().is_some_and(|b|
+                                    b.iter().any(|x| x == chan_name));
+                                muted || locked
+                            }))
+                        };
+                        if silenced { continue; }
                     }
                     let record = json!({
                         "from": user,
@@ -564,7 +601,9 @@ async fn handle_socket(socket: WebSocket, app: App) {
             | Some("server_create") | Some("server_join") | Some("server_role")
             | Some("server_ban") | Some("update_profile") | Some("channel_create")
             | Some("server_rename") | Some("msg_edit") | Some("msg_delete")
-            | Some("msg_react") | Some("msg_pin") | Some("channel_delete") => {
+            | Some("msg_react") | Some("msg_pin") | Some("channel_delete")
+            | Some("server_avatar") | Some("server_rules") | Some("role_create")
+            | Some("member_mute") | Some("channel_lock") | Some("member_kick") => {
                 if let Some(user) = &me {
                     let my = user["name"].as_str().unwrap_or("").to_string();
                     let kind = msg.get("type").and_then(Value::as_str).unwrap_or("");
@@ -656,7 +695,7 @@ async fn handle_socket(socket: WebSocket, app: App) {
                                     if sv["id"] == parts[0]
                                         && sv["members"].as_array().is_some_and(|m| m.iter().any(|x| x == &my)) {
                                         if sv.get("channels").is_none() {
-                                            sv["channels"] = json!(["chung", "game", "mmo"]);
+                                            sv["channels"] = json!(["chung"]);
                                         }
                                         let name = parts[1].trim().to_lowercase().replace(' ', "-");
                                         if !name.is_empty()
@@ -676,6 +715,67 @@ async fn handle_socket(socket: WebSocket, app: App) {
                                         if let Some(chs) = sv["channels"].as_array_mut() {
                                             chs.retain(|c| c != parts[1]);
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        "server_avatar" => {
+                            let parts: Vec<&str> = arg.splitn(2, '|').collect();
+                            if parts.len() == 2 && parts[1].len() < 400_000 {
+                                for sv in store["servers"].as_array_mut().unwrap() {
+                                    if sv["id"] == parts[0]
+                                        && (sv["owner"] == my || sv["roles"][&my].as_str() == Some("admin")) {
+                                        sv["avatar"] = json!(parts[1]);
+                                    }
+                                }
+                            }
+                        }
+                        "server_rules" | "role_create" | "member_mute"
+                        | "channel_lock" | "member_kick" => {
+                            let parts: Vec<&str> = arg.splitn(2, '|').collect();
+                            if parts.len() == 2 {
+                                for sv in store["servers"].as_array_mut().unwrap() {
+                                    if sv["id"] != parts[0] { continue; }
+                                    let can = sv["owner"] == my
+                                        || sv["roles"][&my].as_str() == Some("admin");
+                                    if !can { continue; }
+                                    match kind {
+                                        "server_rules" => { sv["rules"] = json!(parts[1]); }
+                                        "role_create" => {
+                                            if sv.get("custom_roles").is_none() {
+                                                sv["custom_roles"] = json!([]);
+                                            }
+                                            let name = parts[1].trim();
+                                            if !name.is_empty() {
+                                                sv["custom_roles"].as_array_mut().unwrap()
+                                                    .push(json!({"name": name, "color": "#e8913a"}));
+                                            }
+                                        }
+                                        "member_mute" => {
+                                            if sv.get("muted").is_none() { sv["muted"] = json!([]); }
+                                            let list = sv["muted"].as_array_mut().unwrap();
+                                            if list.iter().any(|x| x == parts[1]) {
+                                                list.retain(|x| x != parts[1]);
+                                            } else {
+                                                list.push(json!(parts[1]));
+                                            }
+                                        }
+                                        "channel_lock" => {
+                                            if sv.get("locked").is_none() { sv["locked"] = json!([]); }
+                                            let list = sv["locked"].as_array_mut().unwrap();
+                                            if list.iter().any(|x| x == parts[1]) {
+                                                list.retain(|x| x != parts[1]);
+                                            } else {
+                                                list.push(json!(parts[1]));
+                                            }
+                                        }
+                                        "member_kick" => {
+                                            if sv["owner"] != parts[1] {
+                                                sv["members"].as_array_mut().unwrap()
+                                                    .retain(|m| m != parts[1]);
+                                            }
+                                        }
+                                        _ => {}
                                     }
                                 }
                             }
