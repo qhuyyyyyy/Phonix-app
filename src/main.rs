@@ -322,7 +322,7 @@ async fn handle_socket(socket: WebSocket, app: App) {
                 };
                 let user = json!({
                     "id": id,
-                    "name": username,
+                    "name": account["name"].as_str().unwrap_or(&username),
                     "color": account["color"].as_str().unwrap_or("#5865f2"),
                     "frame": account["frame"].as_str().unwrap_or("none"),
                     "banner": account["banner"].as_str().unwrap_or("#2b2d31"),
@@ -374,6 +374,54 @@ async fn handle_socket(socket: WebSocket, app: App) {
                     msg["fromName"] = user["name"].clone();
                 }
                 broadcast(&app, msg);
+            }
+            Some("social") | Some("friend_add") | Some("friend_accept")
+            | Some("server_create") | Some("server_join") => {
+                if let Some(user) = &me {
+                    let my = user["name"].as_str().unwrap_or("").to_string();
+                    let kind = msg.get("type").and_then(Value::as_str).unwrap_or("");
+                    let arg = msg.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                    let mut store = app.store.lock().unwrap();
+                    if store.get("servers").is_none() { store["servers"] = json!([]); }
+                    if store.get("friends").is_none() { store["friends"] = json!([]); }
+                    match kind {
+                        "friend_add" if !arg.is_empty() && arg != my => {
+                            let exists = store["friends"].as_array().unwrap().iter().any(|f|
+                                (f["from"] == my && f["to"] == arg) || (f["from"] == arg && f["to"] == my));
+                            if !exists {
+                                store["friends"].as_array_mut().unwrap()
+                                    .push(json!({"from": my, "to": arg, "status": "pending"}));
+                            }
+                        }
+                        "friend_accept" => {
+                            for f in store["friends"].as_array_mut().unwrap() {
+                                if f["from"] == arg && f["to"] == my { f["status"] = json!("accepted"); }
+                            }
+                        }
+                        "server_create" if !arg.is_empty() => {
+                            let sid = format!("s{}", std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH).unwrap().as_millis());
+                            store["servers"].as_array_mut().unwrap().push(json!({
+                                "id": sid, "name": arg.chars().take(32).collect::<String>(),
+                                "owner": my, "members": [my]}));
+                        }
+                        "server_join" => {
+                            for sv in store["servers"].as_array_mut().unwrap() {
+                                if sv["id"] == arg {
+                                    let members = sv["members"].as_array_mut().unwrap();
+                                    if !members.iter().any(|m| m == &my) { members.push(json!(my)); }
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    save_store(&store);
+                    // Gửi trạng thái xã hội cho mọi người, client tự lọc theo tên mình.
+                    let servers = store["servers"].clone();
+                    let friends = store["friends"].clone();
+                    drop(store);
+                    broadcast(&app, json!({"type": "social", "servers": servers, "friends": friends}));
+                }
             }
             Some("report") => {
                 // Báo cáo tin nhắn: hệ thống chấm điểm theo ngữ cảnh, KHÔNG tự ban.

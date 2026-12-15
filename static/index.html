@@ -67,6 +67,7 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
 <div id="servers"><div class="srv" title="Phonix" style="background:none;border:0"><img src="/logo.webp" width="48" height="48" style="border-radius:50%" alt="Phonix"></div><div class="srv" style="background:#23a55a">+</div></div>
 <aside id="side">
   <h1>Phonix <span class="badge">miễn phí</span></h1>
+  <div class="chan" id="friendsbtn">Bạn bè</div>
   <div class="chan on" data-c="chung"># chung</div>
   <div class="chan" data-c="game"># game</div>
   <div class="chan" data-c="mmo"># mmo</div>
@@ -87,6 +88,20 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
   <div id="box"><input id="input" placeholder="Nhắn tin... (Enter để gửi)" autocomplete="off"><button id="send">Gửi</button></div>
 </main>
 <aside id="members"><h3>Đang online — <span id="count">0</span></h3><div id="mlist"></div></aside>
+<div id="social" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:26">
+  <div style="width:min(420px,94vw);max-height:86vh;overflow:auto;background:#313338;border-radius:12px;padding:20px">
+    <h3 style="margin:0 0 12px">Bạn bè</h3>
+    <div style="display:flex;gap:8px"><input id="friendname" placeholder="Tên đăng nhập của bạn" style="flex:1">
+    <button id="friendadd">Kết bạn</button></div>
+    <div id="friendlist" style="margin:14px 0"></div>
+    <h3 style="margin:18px 0 12px">Máy chủ</h3>
+    <div style="display:flex;gap:8px"><input id="servername" placeholder="Tên máy chủ mới" style="flex:1">
+    <button id="servercreate">Tạo</button></div>
+    <div id="serverlist" style="margin:14px 0"></div>
+    <button class="ghost" style="width:100%;justify-content:center;background:#3f4248"
+      onclick="document.getElementById('social').style.display='none'">Đóng</button>
+  </div>
+</div>
 <div id="videos"></div><div id="toast"></div>
 <div id="profile" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:25">
   <div style="width:min(340px,92vw);background:#232428;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.07)">
@@ -186,6 +201,7 @@ function connect(){
       m.messages.filter(x=>x.channel===channel).slice(-50).forEach(addMsg);}
     else if(m.type==="presence"){users=m.users;renderMembers();}
     else if(m.type==="chat"&&m.channel===channel)addMsg(m);
+    else if(m.type==="social"){social=m;renderSocial();}
     else if(m.type==="report_result"&&m.to===myId){
       toast("Kết quả phân tích: "+m.score+"/100 — "+m.verdict);}
     else if(m.type==="typing"&&m.from!==me.name){$("#typing").textContent=m.from+" đang gõ...";
@@ -209,6 +225,38 @@ function showProfile(u){
     :"—";
   $("#profile").style.display="grid";}
 $("#profile").onclick=e=>{if(e.target.id==="profile")e.target.style.display="none";};
+let social={servers:[],friends:[]};
+function sendSocial(type,name){ws.send(JSON.stringify({type,name}));}
+function dmChannel(a,b){return "dm:"+[a,b].sort().join("|");}
+function openChannel(c,title){channel=c;$("#ctitle").textContent=title;$("#msgs").innerHTML="";
+  ws.send(JSON.stringify({type:"social"}));}
+function renderSocial(){
+  const my=me.name;
+  const req=social.friends.filter(f=>f.to===my&&f.status==="pending");
+  const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===my||f.to===my))
+    .map(f=>f.from===my?f.to:f.from);
+  $("#friendlist").innerHTML=
+    req.map(f=>`<div class="mem">${esc(f.from)} muốn kết bạn
+      <button data-acc="${esc(f.from)}" style="margin-left:auto;padding:6px 12px">Chấp nhận</button></div>`).join("")
+    +pals.map(n=>`<div class="mem" data-dm="${esc(n)}" style="cursor:pointer">${esc(n)}
+      <span style="margin-left:auto;color:var(--mut);font-size:13px">Nhắn riêng</span></div>`).join("")
+    ||'<div style="color:var(--mut);font-size:14px">Chưa có bạn bè. Nhập tên của bạn ở trên để kết bạn.</div>';
+  document.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>sendSocial("friend_accept",b.dataset.acc));
+  document.querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>{
+    $("#social").style.display="none";openChannel(dmChannel(my,b.dataset.dm),"@ "+b.dataset.dm);});
+  $("#serverlist").innerHTML=social.servers.map(sv=>{
+    const joined=sv.members.includes(my);
+    return `<div class="mem" data-sv="${sv.id}" style="cursor:pointer">${esc(sv.name)}
+      <span style="margin-left:auto;color:var(--mut);font-size:13px">${joined?"Vào":"Tham gia"} · ${sv.members.length} người</span></div>`;}).join("")
+    ||'<div style="color:var(--mut);font-size:14px">Chưa có máy chủ nào.</div>';
+  document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{
+    const sv=social.servers.find(x=>x.id===b.dataset.sv);
+    if(!sv.members.includes(my))sendSocial("server_join",sv.id);
+    $("#social").style.display="none";openChannel(sv.id+":chung","# chung · "+sv.name);});
+}
+$("#friendsbtn").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();};
+$("#friendadd").onclick=()=>{const n=$("#friendname").value.trim();if(n)sendSocial("friend_add",n);$("#friendname").value="";};
+$("#servercreate").onclick=()=>{const n=$("#servername").value.trim();if(n)sendSocial("server_create",n);$("#servername").value="";};
 function renderMembers(){$("#count").textContent=users.length;
   $("#mlist").innerHTML=users.map((u,i)=>`<div class="mem" data-i="${i}" style="cursor:pointer"><div class="av ${u.frame}" style="width:30px;height:30px;background:${u.color}">${esc(u.name[0].toUpperCase())}</div>${esc(u.name)}<span class="dot"></span></div>`).join("");
   document.querySelectorAll(".mem").forEach(el=>el.onclick=()=>showProfile(users[+el.dataset.i]));}
