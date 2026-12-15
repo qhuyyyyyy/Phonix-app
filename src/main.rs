@@ -341,7 +341,24 @@ async fn login(State(app): State<App>, Json(req): Json<AuthReq>) -> impl IntoRes
 }
 
 #[tokio::main]
+#[cfg(windows)]
+fn desktop_shortcut() {
+    // Lần đầu chạy exe: tạo icon Phonix ngoài Desktop, bấm vào là mở app.
+    if let Ok(exe) = std::env::current_exe() {
+        let script = format!(
+            "$d=[Environment]::GetFolderPath('Desktop');$l=Join-Path $d 'Phonix.lnk';             if(-not (Test-Path $l)){{$w=New-Object -ComObject WScript.Shell;             $s=$w.CreateShortcut($l);$s.TargetPath='{}';$s.WorkingDirectory='{}';             $s.Description='Phonix';$s.Save()}}",
+            exe.display(),
+            exe.parent().map(|p| p.display().to_string()).unwrap_or_default()
+        );
+        let _ = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+            .spawn();
+    }
+}
+
 async fn main() {
+    #[cfg(windows)]
+    desktop_shortcut();
     let (tx, _) = broadcast::channel::<String>(1024);
     let app = App {
         tx,
@@ -547,7 +564,7 @@ async fn handle_socket(socket: WebSocket, app: App) {
             | Some("server_create") | Some("server_join") | Some("server_role")
             | Some("server_ban") | Some("update_profile") | Some("channel_create")
             | Some("server_rename") | Some("msg_edit") | Some("msg_delete")
-            | Some("msg_react") | Some("msg_pin") => {
+            | Some("msg_react") | Some("msg_pin") | Some("channel_delete") => {
                 if let Some(user) = &me {
                     let my = user["name"].as_str().unwrap_or("").to_string();
                     let kind = msg.get("type").and_then(Value::as_str).unwrap_or("");
@@ -645,6 +662,19 @@ async fn handle_socket(socket: WebSocket, app: App) {
                                         if !name.is_empty()
                                             && !sv["channels"].as_array().unwrap().iter().any(|c| c == &name) {
                                             sv["channels"].as_array_mut().unwrap().push(json!(name));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        "channel_delete" => {
+                            let parts: Vec<&str> = arg.splitn(2, '|').collect();
+                            if parts.len() == 2 {
+                                for sv in store["servers"].as_array_mut().unwrap() {
+                                    if sv["id"] == parts[0]
+                                        && (sv["owner"] == my || sv["roles"][&my].as_str() == Some("admin")) {
+                                        if let Some(chs) = sv["channels"].as_array_mut() {
+                                            chs.retain(|c| c != parts[1]);
                                         }
                                     }
                                 }

@@ -73,7 +73,13 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
   </div>
   <div id="dmlist"></div>
   <div id="chancats" hidden>
+  <div style="display:flex;align-items:center;gap:8px;padding:12px 14px 6px">
+    <b id="serverhead" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Máy chủ</b>
+    <button id="serversettings" class="ghost iconbtn" title="Cài đặt máy chủ" style="background:none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
+    </button></div>
   <div style="padding:10px 14px 4px;font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.04em">KÊNH CHỮ</div>
+  <div id="dynchannels"></div>
   </div>
   <div class="chan" data-c="chung" hidden># chung</div>
   <div class="chan" data-c="game" hidden># game</div>
@@ -148,6 +154,25 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <div id="serverlist" style="margin:14px 0"></div>
     <button class="ghost" style="width:100%;justify-content:center;background:#3f4248"
       onclick="document.getElementById('servermodal').style.display='none'">Đóng</button>
+  </div>
+</div>
+<div id="servercfg" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:28">
+  <div style="width:min(440px,94vw);max-height:86vh;overflow:auto;background:#313338;border-radius:12px;padding:22px">
+    <h3 style="margin:0 0 14px;font-size:20px">Cài đặt máy chủ</h3>
+    <label style="font-size:13px;color:var(--mut)">Tên máy chủ</label>
+    <div style="display:flex;gap:8px;margin:8px 0 14px"><input id="cfgname" style="flex:1">
+      <button id="cfgrename">Đổi tên</button></div>
+    <label style="font-size:13px;color:var(--mut)">Mã mời</label>
+    <div style="display:flex;gap:8px;margin:8px 0 14px"><input id="cfginvite" readonly style="flex:1">
+      <button id="cfgcopy">Sao chép</button></div>
+    <label style="font-size:13px;color:var(--mut)">Kênh chữ</label>
+    <div id="cfgchannels" style="margin:8px 0 14px"></div>
+    <div style="display:flex;gap:8px;margin-bottom:14px"><input id="cfgnewchan" placeholder="Tên kênh mới" style="flex:1">
+      <button id="cfgaddchan">Tạo kênh</button></div>
+    <label style="font-size:13px;color:var(--mut)">Thành viên, role, ban</label>
+    <div id="cfgmembers" style="margin:8px 0 14px"></div>
+    <button class="ghost" style="width:100%;justify-content:center;background:#3f4248"
+      onclick="document.getElementById('servercfg').style.display='none'">Đóng</button>
   </div>
 </div>
 <div id="callpop" style="position:fixed;right:18px;bottom:18px;width:300px;background:#232428;
@@ -332,7 +357,7 @@ function showProfile(u){
     :"—";
   $("#profile").style.display="grid";}
 $("#profile").onclick=e=>{if(e.target.id==="profile")e.target.style.display="none";};
-let social={servers:[],friends:[]},historyMsgs=[];
+let social={servers:[],friends:[]},historyMsgs=[],currentServer=null;
 function sendSocial(type,name){ws.send(JSON.stringify({type,name}));}
 function dmChannel(a,b){return "dm:"+[a,b].sort().join("|");}
 function openChannel(c,title){channel=c;$("#ctitle").textContent=title;$("#msgs").innerHTML="";$("#box").hidden=false;
@@ -359,7 +384,7 @@ function enterServer(sv){
   $("#chancats").hidden=false;
   document.querySelectorAll(".chan[data-c]").forEach(x=>{
     x.hidden=false;x.dataset.c=sv.id+":"+x.dataset.c.split(":").pop();});
-  $("#newchan").hidden=false;
+  $("#newchan").hidden=false;$("#serverhead").textContent=sv.name;currentServer=sv.id;renderChannels(sv);
   openChannel(sv.id+":chung","# chung · "+sv.name);
 }
 function renderRail(){
@@ -370,7 +395,16 @@ function renderRail(){
   document.querySelectorAll("[data-rail-sv]").forEach(b=>b.onclick=()=>{
     const sv=social.servers.find(x=>x.id===b.dataset.railSv);if(sv)enterServer(sv);});
 }
+function renderChannels(sv){
+  const chs=sv.channels&&sv.channels.length?sv.channels:["chung","game","mmo"];
+  $("#dynchannels").innerHTML=chs.map(c=>
+    `<div class="chan" data-dyn="${esc(c)}"># ${esc(c)}</div>`).join("");
+  document.querySelectorAll("[data-dyn]").forEach(b=>b.onclick=()=>
+    openChannel(sv.id+":"+b.dataset.dyn,"# "+b.dataset.dyn+" · "+sv.name));
+}
 function renderSocial(){renderDMs();renderRail();
+  const cur=social.servers.find(x=>x.id===currentServer);
+  if(cur){$("#serverhead").textContent=cur.name;renderChannels(cur);}
   const my=me.name;
   const req=social.friends.filter(f=>f.to===my&&f.status==="pending");
   const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===my||f.to===my))
@@ -645,6 +679,35 @@ $("#newchan").onclick=()=>{
   const name=prompt("Tên kênh mới");if(!name)return;
   const sid=channel.split(":")[0];
   sendSocial("channel_create",sid+"|"+name);};
+$("#serversettings").onclick=()=>{
+  const sv=social.servers.find(x=>x.id===currentServer);if(!sv)return;
+  $("#cfgname").value=sv.name;$("#cfginvite").value=sv.id;
+  const chs=sv.channels&&sv.channels.length?sv.channels:["chung","game","mmo"];
+  $("#cfgchannels").innerHTML=chs.map(c=>`<div class="mem"># ${esc(c)}
+    <button data-delchan="${esc(c)}" style="margin-left:auto;padding:4px 10px;background:#da373c">Xoá kênh</button></div>`).join("");
+  document.querySelectorAll("[data-delchan]").forEach(b=>b.onclick=()=>{
+    sendSocial("channel_delete",sv.id+"|"+b.dataset.delchan);
+    setTimeout(()=>$("#serversettings").onclick(),350);});
+  $("#cfgmembers").innerHTML=sv.members.map(m=>{
+    const role=sv.owner===m?"Chủ máy chủ":(sv.roles&&sv.roles[m]==="admin"?"Admin":"Thành viên");
+    return `<div class="mem">${esc(m)}<span style="color:var(--mut);font-size:13px">· ${role}</span>
+    ${m!==me.name?`<span style="margin-left:auto;display:flex;gap:6px">
+      <button data-cfgrole="${esc(m)}" style="padding:4px 10px">${role==="Admin"?"Hạ quyền":"Lên Admin"}</button>
+      <button data-cfgban="${esc(m)}" style="padding:4px 10px;background:#da373c">Ban</button></span>`:""}</div>`;}).join("");
+  document.querySelectorAll("[data-cfgrole]").forEach(b=>b.onclick=()=>{
+    const m=b.dataset.cfgrole,cur=sv.roles&&sv.roles[m]==="admin";
+    sendSocial("server_role",sv.id+"|"+m+"|"+(cur?"member":"admin"));
+    setTimeout(()=>$("#serversettings").onclick(),350);});
+  document.querySelectorAll("[data-cfgban]").forEach(b=>b.onclick=()=>{
+    sendSocial("server_ban",sv.id+"|"+b.dataset.cfgban);
+    setTimeout(()=>$("#serversettings").onclick(),350);});
+  $("#servercfg").style.display="grid";};
+$("#cfgrename").onclick=()=>{const v=$("#cfgname").value.trim();
+  if(v&&currentServer)sendSocial("server_rename",currentServer+"|"+v);};
+$("#cfgcopy").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText($("#cfginvite").value);
+$("#cfgaddchan").onclick=()=>{const v=$("#cfgnewchan").value.trim();
+  if(v&&currentServer){sendSocial("channel_create",currentServer+"|"+v);$("#cfgnewchan").value="";
+  setTimeout(()=>$("#serversettings").onclick(),350);}};
 $("#voicechan").onclick=async()=>{
   const tree=$("#voicetree");tree.hidden=false;
   tree.innerHTML=`<div style="border-left:2px solid #3f4248;padding-left:12px;margin-left:4px">
