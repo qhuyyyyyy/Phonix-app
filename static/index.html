@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phonix</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23ff5da2'/%3E%3Cstop offset='.55' stop-color='%23ff8a00'/%3E%3Cstop offset='1' stop-color='%235865f2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M50 4C62 22 84 30 92 52 76 46 70 52 74 66 62 54 50 58 42 72 40 56 28 50 14 56 26 40 34 24 50 4Z'/%3E%3Ccircle cx='50' cy='76' r='13' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#1e1f22;--bg2:#2b2d31;--bg3:#313338;--tx:#dbdee1;--mut:#949ba4;--acc:#5865f2}
+*{box-sizing:border-box;margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif}
+body{background:var(--bg);color:var(--tx);height:100vh;display:flex;overflow:hidden}
+#servers{width:68px;background:#17181a;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:10px}
+.srv{width:48px;height:48px;border-radius:50%;background:#2b2d31;color:#fff;border:1px solid rgba(255,255,255,.07);display:grid;place-items:center;font-weight:800;cursor:pointer;transition:.15s}
+.srv:hover{border-radius:16px}
+#side{width:232px;border-radius:10px 0 0 0;background:var(--bg2);display:flex;flex-direction:column}
+#side h1{font-size:16px;padding:14px;border-bottom:1px solid #1e1f22}
+.chan{padding:8px 12px;font-weight:500;margin:2px 8px;border-radius:6px;color:var(--mut);cursor:pointer}
+.chan.on,.chan:hover{background:#3f4248;color:#fff}
+#me{margin-top:auto;padding:10px;background:#232428;display:flex;gap:8px;align-items:center;font-size:14px}
+#main{flex:1;background:var(--bg3);display:flex;flex-direction:column;min-width:0}
+#top{padding:12px 16px;border-bottom:1px solid #26272b;display:flex;align-items:center;gap:10px}
+#top b{font-size:16px}#top .sp{flex:1}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:7px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(1px)}
+button.ghost{background:#3f4248}button.danger{background:#da373c}
+#msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:10px}.av{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;color:#fff;position:relative}
+.av.gold{box-shadow:0 0 0 2px #c9a227}.av.neon{box-shadow:0 0 0 2px #4cc9d8}
+.av.rainbow{box-shadow:0 0 0 3px #ff5da2,0 0 0 6px #5865f2}
+.msg .nm{font-weight:700}.msg .tm{color:var(--mut);font-size:12px;margin-left:6px}
+#typing{height:20px;padding:0 16px;color:var(--mut);font-size:13px}
+#box{display:flex;gap:8px;padding:0 16px 16px}
+#input{flex:1;background:#383a40;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);border:0;border-radius:8px;color:#fff;padding:12px;font-size:15px;outline:0}
+#members{width:200px;background:var(--bg2);padding:14px}
+#members h3{font-size:12px;color:var(--mut);text-transform:uppercase;margin-bottom:10px}
+.mem{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:#23a55a}
+#videos{position:fixed;right:14px;bottom:84px;display:flex;gap:8px;z-index:5}
+#videos video{width:190px;border-radius:10px;background:#000;border:2px solid #3f4248}
+#join{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:9}
+.card{background:var(--bg2);padding:26px;border-radius:14px;width:min(380px,92vw)}
+.card h2{margin-bottom:4px}.card p{color:var(--mut);font-size:14px;margin-bottom:14px}
+.card input,.card select{width:100%;padding:11px;margin:6px 0;border-radius:8px;border:0;background:#1e1f22;color:#fff;font-size:15px}
+.card button{width:100%;padding:12px;margin-top:10px}
+.badge{background:#3f4248;color:var(--mut);border-radius:5px;padding:1px 6px;font-size:11px;font-weight:800;color:#fff}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.msg{animation:pop .22s ease both}
+.rep{opacity:0;background:none;color:var(--mut);padding:2px 6px;font-size:12px}
+.msg:hover .rep{opacity:1}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#111214;color:#fff;
+padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+@media(max-width:760px){#members{display:none}#side{width:150px}}
+</style>
+</head>
+<body>
+<div id="servers"><div class="srv" title="Phonix" style="background:none;border:0"><img src="/logo.webp" width="48" height="48" style="border-radius:50%" alt="Phonix"></div><div class="srv" style="background:#23a55a">+</div></div>
+<aside id="side">
+  <h1>Phonix <span class="badge">miễn phí</span></h1>
+  <div class="chan on" data-c="chung"># chung</div>
+  <div class="chan" data-c="game"># game</div>
+  <div class="chan" data-c="mmo"># mmo</div>
+  <div class="chan" data-c="voice"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Phòng thoại</div>
+  <div id="me"><div class="av" id="myav" style="width:34px;height:34px">?</div><div><b id="myname">Khách</b><div style="color:var(--mut);font-size:12px">online</div></div></div>
+</aside>
+<main id="main">
+  <div id="top"><b id="ctitle"># chung</b><span style="color:var(--mut);font-size:13px">mọi tính năng Pro đều miễn phí</span><div class="sp"></div>
+    <select id="lang" title="Ngôn ngữ / Language" style="background:#3f4248;color:#fff;border:0;border-radius:8px;padding:8px"></select>
+    <button class="ghost" id="bug"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="12" rx="4"/><path d="M12 8V5M9 5 7 3M15 5l2-2M8 13H4M20 13h-4M8 18l-3 2M16 18l3 2"/></svg> Báo lỗi</button>
+    <button class="ghost" id="theme"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z"/></svg> Giao diện</button>
+    <button class="ghost" id="call"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg> Gọi thoại</button>
+    <button id="vcall"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg> Facetime</button>
+    <button class="ghost" id="share" hidden>Chia sẻ màn hình</button>
+    <button class="danger" id="hang" hidden>Cúp máy</button>
+  </div>
+  <div id="msgs"></div><div id="typing"></div>
+  <div id="box"><input id="input" placeholder="Nhắn tin... (Enter để gửi)" autocomplete="off"><button id="send">Gửi</button></div>
+</main>
+<aside id="members"><h3>Đang online — <span id="count">0</span></h3><div id="mlist"></div></aside>
+<div id="videos"></div><div id="toast"></div>
+<div id="profile" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:25">
+  <div style="width:min(340px,92vw);background:#232428;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.07)">
+    <div id="pbanner" style="height:96px;background:#2b2d31"></div>
+    <div style="padding:0 20px 20px">
+      <div id="pav" class="av" style="width:76px;height:76px;font-size:30px;margin-top:-38px;border:6px solid #232428"></div>
+      <h2 id="pname" style="margin:10px 0 2px;font-size:21px"></h2>
+      <div id="pstatus" style="color:var(--mut);font-size:13px"></div>
+      <div style="height:1px;background:rgba(255,255,255,.07);margin:16px 0"></div>
+      <div style="font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em">Tham gia Phonix từ</div>
+      <div id="pjoined" style="margin-top:4px"></div>
+      <button class="ghost" style="margin-top:18px;width:100%;justify-content:center" onclick="document.getElementById('profile').style.display='none'">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<div id="welcome" style="position:fixed;inset:0;background:#1e1f22;display:none;place-items:center;z-index:30">
+  <div style="text-align:center;max-width:520px;padding:32px">
+    <img src="/logo.webp" width="120" height="120" style="border-radius:28px" alt="Phonix">
+    <h1 id="wtitle" style="font-size:34px;margin:20px 0 8px;font-weight:650">Welcome to Phonix</h1>
+    <p id="wsub" style="color:var(--mut);line-height:1.6">Một giải pháp thay thế nền tảng nhắn tin. Nhẹ, gọn, tối giản.</p>
+    <div id="wbar" style="height:6px;background:#2b2d31;border-radius:99px;margin:26px 0 10px;overflow:hidden;display:none">
+      <div id="wfill" style="height:100%;width:0;background:#e08a3c;transition:width .25s"></div></div>
+    <div id="wstatus" style="color:var(--mut);font-size:13px;min-height:18px"></div>
+    <button id="install" style="padding:13px 42px;font-size:16px;border-radius:10px;margin-top:8px">Install</button>
+  </div>
+</div>
+<div id="join"><div class="card">
+  <div style="text-align:center;margin-bottom:8px">
+    <img src="/logo.webp" width="84" height="84" style="border-radius:20px" alt="Phonix">
+  </div>
+  <h2 style="text-align:center;font-size:28px">Phonix</h2>
+  <p style="text-align:center">Chat, gọi thoại, Facetime với bạn bè.<br>Trang trí miễn phí cho mọi tài khoản.</p>
+  <input id="name" placeholder="Tên đăng nhập" maxlength="24" autocomplete="username">
+  <input id="pass" type="password" placeholder="Mật khẩu (tối thiểu 8 ký tự)" autocomplete="current-password">
+  <div id="regfields" hidden>
+    <label style="font-size:13px;color:var(--mut)">Màu avatar (free)</label>
+    <input type="color" id="color" value="#5865f2" style="height:42px;padding:4px">
+    <label style="font-size:13px;color:var(--mut)">Khung avatar Nitro (free)</label>
+    <select id="frame"><option value="none">Không khung</option><option value="gold">Vàng</option>
+    <option value="neon">Neon</option><option value="rainbow">Cầu vồng</option></select>
+  </div>
+  <div id="autherr" style="color:#f23f43;font-size:14px;min-height:20px"></div>
+  <button id="enter">Đăng nhập</button>
+  <button id="toggle" class="ghost" style="background:#3f4248">Chưa có tài khoản? Đăng ký</button>
+  <p style="text-align:center;font-size:12px;margin-top:12px;color:var(--mut)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg> Mật khẩu băm Argon2id, phiên đăng nhập băm SHA-256. Cuộc gọi mã hóa đầu cuối WebRTC.</p>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+let ws,myId,me={name:"Khách",color:"#5865f2",frame:"none"},channel="chung",users=[];
+let localStream=null,peers={};
+const themes=[["#1e1f22","#2b2d31","#313338","#5865f2"],["#0f2027","#16323f","#1b3a4b","#00b4d8"],
+["#241423","#331a33","#3f2140","#ff5da2"],["#f2f3f5","#e3e5e8","#ffffff","#5865f2"]];let ti=0;
+$("#theme").onclick=()=>{ti=(ti+1)%themes.length;const t=themes[ti];
+  document.documentElement.style.setProperty("--bg",t[0]);document.documentElement.style.setProperty("--bg2",t[1]);
+  document.documentElement.style.setProperty("--bg3",t[2]);document.documentElement.style.setProperty("--acc",t[3]);
+  if(ti===3)document.documentElement.style.setProperty("--tx","#1e1f22");else document.documentElement.style.setProperty("--tx","#dbdee1");};
+document.querySelectorAll(".chan").forEach(c=>c.onclick=()=>{
+  document.querySelectorAll(".chan").forEach(x=>x.classList.remove("on"));c.classList.add("on");
+  channel=c.dataset.c;$("#ctitle").textContent=c.textContent;$("#msgs").innerHTML="";});
+let authMode="login",token=localStorage.getItem("phonix_token")||"";
+$("#toggle").onclick=()=>{
+  authMode=authMode==="login"?"register":"login";
+  $("#regfields").hidden=authMode==="login";
+  $("#enter").textContent=authMode==="login"?"Đăng nhập":"Tạo tài khoản";
+  $("#toggle").textContent=authMode==="login"?"Chưa có tài khoản? Đăng ký":"Đã có tài khoản? Đăng nhập";};
+async function auth(){
+  const body={username:$("#name").value.trim(),password:$("#pass").value,
+    color:$("#color").value,frame:$("#frame").value};
+  const r=await fetch("/api/"+authMode,{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){$("#autherr").textContent=d.error||"Có lỗi, thử lại nhé.";return;}
+  token=d.token;localStorage.setItem("phonix_token",token);
+  me={name:d.name,color:body.color,frame:body.frame};enterApp();}
+$("#enter").onclick=auth;
+$("#pass").onkeydown=e=>{if(e.key==="Enter")auth();};
+function enterApp(){
+  $("#myname").textContent=me.name;const av=$("#myav");av.textContent=me.name[0].toUpperCase();
+  av.style.background=me.color||"#5865f2";av.className="av "+(me.frame||"none");
+  $("#join").style.display="none";connect();}
+if(token){/* có phiên cũ: vẫn hiện đăng nhập cho chắc, tên gợi ý sẵn */}
+function connect(){
+  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
+  ws.onopen=()=>ws.send(JSON.stringify({type:"join",token}));
+  ws.onmessage=async e=>{const m=JSON.parse(e.data);
+    if(m.type==="hello")myId=m.id;
+    else if(m.type==="auth_error"&&m.to===myId){localStorage.removeItem("phonix_token");
+      $("#join").style.display="grid";$("#autherr").textContent="Phiên hết hạn, đăng nhập lại nhé.";}
+    else if(m.type==="history"&&m.to===myId){
+      m.messages.filter(x=>x.channel===channel).slice(-50).forEach(addMsg);}
+    else if(m.type==="presence"){users=m.users;renderMembers();}
+    else if(m.type==="chat"&&m.channel===channel)addMsg(m);
+    else if(m.type==="report_result"&&m.to===myId){
+      toast("Kết quả phân tích: "+m.score+"/100 — "+m.verdict);}
+    else if(m.type==="typing"&&m.from!==me.name){$("#typing").textContent=m.from+" đang gõ...";
+      setTimeout(()=>$("#typing").textContent="",1500);}
+    else if(m.type==="signal"&&m.to===myId)await onSignal(m);
+    else if(m.type==="signal"&&m.kind==="call"&&m.from!==myId&&!localStream){
+      if(confirm(m.fromName+" đang gọi. Nghe máy?"))await startCall(m.video,m.from);}
+  };
+  ws.onclose=()=>setTimeout(connect,1500);
+}
+function toast(s){const el=$("#toast");el.textContent=s;el.style.display="block";
+  clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",6000);}
+function showProfile(u){
+  $("#pbanner").style.background=u.banner||"#2b2d31";
+  const av=$("#pav");av.textContent=u.name[0].toUpperCase();av.style.background=u.color;
+  av.className="av "+(u.frame||"none");av.style.width="76px";av.style.height="76px";
+  $("#pname").textContent=u.name;
+  $("#pstatus").textContent="Đang online";
+  $("#pjoined").textContent=u.created_at
+    ?new Date(u.created_at*1000).toLocaleDateString(lang,{day:"numeric",month:"long",year:"numeric"})
+    :"—";
+  $("#profile").style.display="grid";}
+$("#profile").onclick=e=>{if(e.target.id==="profile")e.target.style.display="none";};
+function renderMembers(){$("#count").textContent=users.length;
+  $("#mlist").innerHTML=users.map((u,i)=>`<div class="mem" data-i="${i}" style="cursor:pointer"><div class="av ${u.frame}" style="width:30px;height:30px;background:${u.color}">${esc(u.name[0].toUpperCase())}</div>${esc(u.name)}<span class="dot"></span></div>`).join("");
+  document.querySelectorAll(".mem").forEach(el=>el.onclick=()=>showProfile(users[+el.dataset.i]));}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function addMsg(m){const d=document.createElement("div");d.className="msg";
+  d.innerHTML=`<div class="av ${m.from.frame}" style="background:${m.from.color}">${esc(m.from.name[0].toUpperCase())}</div>
+  <div><span class="nm">${esc(m.from.name)}</span><span class="tm">${new Date(m.ts).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}</span>
+  <button class="rep" title="Báo cáo tin nhắn này"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg> Báo cáo</button>
+  <div>${esc(m.text)}</div></div>`;
+  d.querySelector(".nm").style.cursor="pointer";
+  d.querySelector(".nm").onclick=()=>showProfile(m.from);
+  d.querySelector(".rep").onclick=()=>{
+    const reason=prompt("Báo cáo vì lý do gì?\n1 = lừa đảo\n2 = đe dọa/quấy rối\n3 = spam\n4 = khác","4");
+    if(reason===null)return;
+    const map={"1":"lua_dao","2":"de_doa","3":"spam"};
+    ws.send(JSON.stringify({type:"report",text:m.text,reason:map[reason]||"khac"}));
+    toast("Đã gửi báo cáo. Hệ thống đang phân tích ngữ cảnh.");};
+  $("#msgs").appendChild(d);$("#msgs").scrollTop=1e9;}
+function sendChat(){const t=$("#input").value.trim();if(!t||!ws)return;
+  ws.send(JSON.stringify({type:"chat",channel,text:t,ts:Date.now()}));$("#input").value="";}
+$("#send").onclick=sendChat;
+$("#input").onkeydown=e=>{if(e.key==="Enter")sendChat();
+  else if(ws)ws.send(JSON.stringify({type:"typing"}));};
+// --- Gọi thoại / Facetime WebRTC (mesh, không qua server media) ---
+// STUN + TURN công khai: bạn bè khác mạng, khác quốc gia, sau NAT vẫn gọi được.
+// TURN chỉ chuyển gói đã mã hóa đầu cuối, không nghe/xem được nội dung.
+const rtcCfg={iceServers:[
+  {urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun.cloudflare.com:3478"]},
+  {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"}],
+  iceCandidatePoolSize:4,bundlePolicy:"max-bundle"};
+// Camera/mic tối ưu máy yếu: giữ độ nét, giảm fps trước khi giảm độ phân giải,
+// khử tiếng ồn và vọng, tiếng rõ ở băng thông thấp.
+function mediaConstraints(video){
+  const weak=(navigator.hardwareConcurrency||4)<=4;
+  return {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,
+                 sampleRate:48000,channelCount:1},
+          video:video?{width:{ideal:weak?960:1280},height:{ideal:weak?540:720},
+                       frameRate:{ideal:30,max:30},facingMode:"user"}:false};}
+async function tuneSenders(pc){
+  for(const s of pc.getSenders()){
+    if(!s.track)continue;
+    const p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
+    if(s.track.kind==="video"){p.encodings[0].maxBitrate=1500000;
+      p.degradationPreference="maintain-resolution";}
+    else p.encodings[0].maxBitrate=64000;
+    try{await s.setParameters(p);}catch(e){}
+  }}
+function signal(to,kind,data,video){ws.send(JSON.stringify({type:"signal",to,kind,data,video}));}
+async function startCall(video,answerTo){
+  localStream=await navigator.mediaDevices.getUserMedia(mediaConstraints(video));
+  localStream.getVideoTracks().forEach(tr=>tr.contentHint="detail");
+  addVideo("me",localStream,true);$("#hang").hidden=false;$("#share").hidden=false;
+  if(answerTo){await makePeer(answerTo,true,video);}
+  else{users.filter(u=>u.id!==myId).forEach(u=>signal(u.id,"call",null,video));}
+}
+async function makePeer(id,polite,video){
+  if(peers[id])return peers[id];
+  const pc=new RTCPeerConnection(rtcCfg);peers[id]=pc;
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));tuneSenders(pc);
+  pc.ontrack=e=>addVideo(id,e.streams[0],false);
+  pc.onicecandidate=e=>{if(e.candidate)signal(id,"ice",e.candidate);};
+  if(polite){const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    signal(id,"offer",offer,video);}
+  return pc;
+}
+async function onSignal(m){
+  if(m.kind==="offer"){if(!localStream)await startCall(m.video,m.from);
+    const pc=await makePeer(m.from,false,m.video);
+    await pc.setRemoteDescription(m.data);
+    const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+    signal(m.from,"answer",ans);}
+  else if(m.kind==="answer"&&peers[m.from])await peers[m.from].setRemoteDescription(m.data);
+  else if(m.kind==="ice"&&peers[m.from])try{await peers[m.from].addIceCandidate(m.data);}catch(e){}
+  else if(m.kind==="bye")closePeer(m.from);
+}
+function addVideo(id,stream,muted){let v=document.getElementById("v"+id);
+  if(!v){v=document.createElement("video");v.id="v"+id;v.autoplay=true;v.playsInline=true;$("#videos").appendChild(v);}
+  v.srcObject=stream;v.muted=muted;}
+function closePeer(id){if(peers[id])peers[id].close();delete peers[id];
+  const v=document.getElementById("v"+id);if(v)v.remove();}
+$("#bug").onclick=async()=>{
+  const title=prompt("Báo lỗi cho admin\nLỗi gì vậy? (tiêu đề ngắn)");
+  if(!title)return;
+  const detail=prompt("Mô tả chi tiết: bấm vào đâu thì lỗi, hiện chữ gì?")||"";
+  const r=await fetch("/api/bug",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({token,title,detail})});
+  toast(r.ok?"Đã gửi báo lỗi cho admin. Cảm ơn bạn.":"Gửi báo lỗi chưa được, thử lại nhé.");};
+
+// Đa ngôn ngữ: tự nhận diện theo máy khi mở app lần đầu, đổi được trong cài đặt (nút chọn ngôn ngữ)
+const LANGS={vi:"Tiếng Việt",en:"English",ja:"日本語",ko:"한국어",zh:"中文",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ru:"Русский",id:"Bahasa Indonesia",th:"ไทย",hi:"हिन्दी",ar:"العربية"};
+const I18N={
+vi:{login:"Đăng nhập",register:"Tạo tài khoản",call:"Gọi thoại",share:"Chia sẻ màn hình",bug:"Báo lỗi",send:"Gửi",online:"Đang online",msg:"Nhắn tin... (Enter để gửi)",free:"mọi tính năng Pro đều miễn phí"},
+en:{login:"Log in",register:"Create account",call:"Voice call",share:"Share screen",bug:"Report bug",send:"Send",online:"Online",msg:"Message... (Enter to send)",free:"every Pro feature is free"},
+ja:{login:"ログイン",register:"アカウント作成",call:"音声通話",share:"画面共有",bug:"バグ報告",send:"送信",online:"オンライン",msg:"メッセージ... (Enterで送信)",free:"Pro機能はすべて無料"},
+ko:{login:"로그인",register:"계정 만들기",call:"음성 통화",share:"화면 공유",bug:"버그 신고",send:"보내기",online:"온라인",msg:"메시지... (Enter로 전송)",free:"모든 Pro 기능 무료"},
+zh:{login:"登录",register:"创建账号",call:"语音通话",share:"共享屏幕",bug:"报告问题",send:"发送",online:"在线",msg:"输入消息... (回车发送)",free:"所有 Pro 功能免费"},
+es:{login:"Iniciar sesión",register:"Crear cuenta",call:"Llamada de voz",share:"Compartir pantalla",bug:"Reportar error",send:"Enviar",online:"En línea",msg:"Mensaje... (Enter para enviar)",free:"todas las funciones Pro son gratis"},
+fr:{login:"Se connecter",register:"Créer un compte",call:"Appel vocal",share:"Partager l'écran",bug:"Signaler un bug",send:"Envoyer",online:"En ligne",msg:"Message... (Entrée pour envoyer)",free:"toutes les fonctions Pro sont gratuites"},
+de:{login:"Anmelden",register:"Konto erstellen",call:"Sprachanruf",share:"Bildschirm teilen",bug:"Fehler melden",send:"Senden",online:"Online",msg:"Nachricht... (Enter zum Senden)",free:"alle Pro-Funktionen kostenlos"},
+pt:{login:"Entrar",register:"Criar conta",call:"Chamada de voz",share:"Compartilhar tela",bug:"Reportar erro",send:"Enviar",online:"Online",msg:"Mensagem... (Enter para enviar)",free:"todos os recursos Pro são grátis"},
+ru:{login:"Войти",register:"Создать аккаунт",call:"Голосовой звонок",share:"Поделиться экраном",bug:"Сообщить об ошибке",send:"Отправить",online:"В сети",msg:"Сообщение... (Enter — отправить)",free:"все Pro-функции бесплатны"},
+id:{login:"Masuk",register:"Buat akun",call:"Panggilan suara",share:"Bagikan layar",bug:"Laporkan bug",send:"Kirim",online:"Online",msg:"Pesan... (Enter untuk kirim)",free:"semua fitur Pro gratis"},
+th:{login:"เข้าสู่ระบบ",register:"สร้างบัญชี",call:"โทรเสียง",share:"แชร์หน้าจอ",bug:"รายงานข้อผิดพลาด",send:"ส่ง",online:"ออนไลน์",msg:"ข้อความ... (Enter เพื่อส่ง)",free:"ฟีเจอร์ Pro ฟรีทั้งหมด"},
+hi:{login:"लॉग इन",register:"खाता बनाएं",call:"वॉयस कॉल",share:"स्क्रीन साझा करें",bug:"बग रिपोर्ट",send:"भेजें",online:"ऑनलाइन",msg:"संदेश... (भेजने के लिए Enter)",free:"सभी Pro सुविधाएं मुफ़्त"},
+ar:{login:"تسجيل الدخول",register:"إنشاء حساب",call:"مكالمة صوتية",share:"مشاركة الشاشة",bug:"الإبلاغ عن خطأ",send:"إرسال",online:"متصل",msg:"رسالة... (Enter للإرسال)",free:"كل ميزات Pro مجانية"}};
+let lang=localStorage.getItem("phonix_lang")||(navigator.language||"vi").slice(0,2);
+if(!I18N[lang])lang="en";
+const langSel=document.getElementById("lang");
+langSel.innerHTML=Object.entries(LANGS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+langSel.value=lang;
+function applyLang(){
+  const d=I18N[lang];document.documentElement.lang=lang;
+  document.dir=lang==="ar"?"rtl":"ltr";
+  $("#enter").textContent=authMode==="login"?d.login:d.register;
+  $("#call").lastChild.textContent=" "+d.call;
+  $("#share").textContent=d.share;
+  $("#bug").lastChild.textContent=" "+d.bug;
+  $("#send").textContent=d.send;
+  $("#input").placeholder=d.msg;
+  localStorage.setItem("phonix_lang",lang);
+}
+langSel.onchange=()=>{lang=langSel.value;applyLang();
+// Màn Welcome lần đầu mở app, theo ngôn ngữ máy. Bấm Install mới vào đăng nhập.
+if(!localStorage.getItem("phonix_installed")){
+  const W={vi:["Chào mừng đến với Phonix","Một giải pháp thay thế nền tảng nhắn tin. Nhẹ, gọn, tối giản.","Cài đặt"],
+    en:["Welcome to Phonix","A lighter way to message. Small, simple, minimal.","Install"],
+    ja:["Phonixへようこそ","軽くてシンプルなメッセージアプリ。","インストール"],
+    ko:["Phonix에 오신 것을 환영합니다","가볍고 단순한 메신저.","설치"],
+    zh:["欢迎使用 Phonix","轻量、简洁的聊天应用。","安装"],
+    es:["Bienvenido a Phonix","Mensajería ligera y sencilla.","Instalar"],
+    fr:["Bienvenue sur Phonix","Une messagerie légère et simple.","Installer"],
+    de:["Willkommen bei Phonix","Leichtes, einfaches Messaging.","Installieren"],
+    pt:["Bem-vindo ao Phonix","Mensagens leves e simples.","Instalar"],
+    ru:["Добро пожаловать в Phonix","Лёгкий и простой мессенджер.","Установить"],
+    id:["Selamat datang di Phonix","Aplikasi pesan yang ringan dan sederhana.","Pasang"],
+    th:["ยินดีต้อนรับสู่ Phonix","แอปแชทที่เบาและเรียบง่าย","ติดตั้ง"]};
+  const w=W[lang]||W.en;
+  $("#wtitle").textContent=w[0];$("#wsub").textContent=w[1];$("#install").textContent=w[2];
+  $("#welcome").style.display="grid";
+  $("#install").onclick=()=>{
+    $("#install").disabled=true;$("#wbar").style.display="block";
+    let p=0;const steps=["Phonix core","Giao diện","Âm thanh & camera","Ngôn ngữ","Hoàn tất"];
+    const iv=setInterval(()=>{p+=20;$("#wfill").style.width=p+"%";
+      $("#wstatus").textContent=steps[Math.min(4,p/20-1)]+" · "+p+"%";
+      if(p>=100){clearInterval(iv);localStorage.setItem("phonix_installed","1");
+        setTimeout(()=>$("#welcome").style.display="none",350);}},260);};
+}};
+applyLang();
+// Màn Welcome lần đầu mở app, theo ngôn ngữ máy. Bấm Install mới vào đăng nhập.
+if(!localStorage.getItem("phonix_installed")){
+  const W={vi:["Chào mừng đến với Phonix","Một giải pháp thay thế nền tảng nhắn tin. Nhẹ, gọn, tối giản.","Cài đặt"],
+    en:["Welcome to Phonix","A lighter way to message. Small, simple, minimal.","Install"],
+    ja:["Phonixへようこそ","軽くてシンプルなメッセージアプリ。","インストール"],
+    ko:["Phonix에 오신 것을 환영합니다","가볍고 단순한 메신저.","설치"],
+    zh:["欢迎使用 Phonix","轻量、简洁的聊天应用。","安装"],
+    es:["Bienvenido a Phonix","Mensajería ligera y sencilla.","Instalar"],
+    fr:["Bienvenue sur Phonix","Une messagerie légère et simple.","Installer"],
+    de:["Willkommen bei Phonix","Leichtes, einfaches Messaging.","Installieren"],
+    pt:["Bem-vindo ao Phonix","Mensagens leves e simples.","Instalar"],
+    ru:["Добро пожаловать в Phonix","Лёгкий и простой мессенджер.","Установить"],
+    id:["Selamat datang di Phonix","Aplikasi pesan yang ringan dan sederhana.","Pasang"],
+    th:["ยินดีต้อนรับสู่ Phonix","แอปแชทที่เบาและเรียบง่าย","ติดตั้ง"]};
+  const w=W[lang]||W.en;
+  $("#wtitle").textContent=w[0];$("#wsub").textContent=w[1];$("#install").textContent=w[2];
+  $("#welcome").style.display="grid";
+  $("#install").onclick=()=>{
+    $("#install").disabled=true;$("#wbar").style.display="block";
+    let p=0;const steps=["Phonix core","Giao diện","Âm thanh & camera","Ngôn ngữ","Hoàn tất"];
+    const iv=setInterval(()=>{p+=20;$("#wfill").style.width=p+"%";
+      $("#wstatus").textContent=steps[Math.min(4,p/20-1)]+" · "+p+"%";
+      if(p>=100){clearInterval(iv);localStorage.setItem("phonix_installed","1");
+        setTimeout(()=>$("#welcome").style.display="none",350);}},260);};
+}
+fetch("/api/version").then(r=>r.json()).then(d=>{
+  document.title="Phonix "+d.version;}).catch(()=>{});
+$("#call").onclick=()=>startCall(false);
+$("#vcall").onclick=()=>startCall(true);
+let sharing=false;
+$("#share").onclick=async()=>{
+  if(!localStream)return;
+  try{
+    const screen=sharing?null:await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    const track=screen?screen.getVideoTracks()[0]
+      :(await navigator.mediaDevices.getUserMedia({video:true})).getVideoTracks()[0];
+    Object.values(peers).forEach(pc=>{
+      const sender=pc.getSenders().find(s=>s.track&&s.track.kind==="video");
+      if(sender)sender.replaceTrack(track);});
+    const old=localStream.getVideoTracks()[0];
+    if(old){localStream.removeTrack(old);old.stop();}
+    localStream.addTrack(track);addVideo("me",localStream,true);
+    sharing=!sharing;$("#share").textContent=sharing?"Dừng chia sẻ":"Chia sẻ màn hình";
+    track.onended=()=>{if(sharing)$("#share").click();};
+  }catch(e){toast("Chưa cấp quyền chia sẻ màn hình.");}};
+$("#hang").onclick=()=>{users.forEach(u=>signal(u.id,"bye"));
+  Object.keys(peers).forEach(closePeer);
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=null;
+  $("#videos").innerHTML="";$("#hang").hidden=true;$("#share").hidden=true;sharing=false;};
+</script>
+</body>
+</html>

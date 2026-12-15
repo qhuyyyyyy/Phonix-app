@@ -1,0 +1,4 @@
+target/
+*.old.exe
+*.new.exe
+phonix-data.json
