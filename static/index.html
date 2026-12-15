@@ -73,16 +73,16 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
   </div>
   <div id="dmlist"></div>
   <div style="padding:10px 14px 4px;font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.04em">KÊNH</div>
-  <div class="chan on" data-c="chung"># chung</div>
-  <div class="chan" data-c="game"># game</div>
-  <div class="chan" data-c="mmo"># mmo</div>
-  <div class="chan" data-c="voice"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Phòng thoại</div>
+  <div class="chan" data-c="chung" hidden># chung</div>
+  <div class="chan" data-c="game" hidden># game</div>
+  <div class="chan" data-c="mmo" hidden># mmo</div>
+  <div class="chan" data-c="voice" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Phòng thoại</div>
   <div id="me"><div class="av" id="myav" style="width:34px;height:34px">?</div>
   <div style="flex:1;min-width:0"><b id="myname">Khách</b><div style="color:var(--mut);font-size:12px">Trực tuyến</div></div>
   <button class="ghost iconbtn" id="settingsbtn" title="Cài đặt"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg></button></div>
 </aside>
 <main id="main">
-  <div id="top"><b id="ctitle"># chung</b><span style="color:var(--mut);font-size:13px">mọi tính năng Pro đều miễn phí</span><div class="sp"></div>
+  <div id="top"><b id="ctitle">Bạn bè</b><span style="color:var(--mut);font-size:13px">mọi tính năng Pro đều miễn phí</span><div class="sp"></div>
     <select id="lang" title="Ngôn ngữ / Language" style="background:#3f4248;color:#fff;border:0;border-radius:8px;padding:8px"></select>
     <button class="ghost iconbtn" id="bug" title="Báo lỗi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="12" rx="4"/><path d="M12 8V5M9 5 7 3M15 5l2-2M8 13H4M20 13h-4M8 18l-3 2M16 18l3 2"/></svg></button>
     <button class="ghost iconbtn" id="theme" title="Giao diện"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z"/></svg></button>
@@ -114,6 +114,8 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <h3 style="margin:18px 0 12px">Máy chủ</h3>
     <div style="display:flex;gap:8px"><input id="servername" placeholder="Tên máy chủ mới" style="flex:1">
     <button id="servercreate">Tạo</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input id="joincode" placeholder="Mã mời máy chủ" style="flex:1">
+    <button id="serverjoin">Tham gia</button></div>
     <div id="serverlist" style="margin:14px 0"></div>
     <button class="ghost" style="width:100%;justify-content:center;background:#3f4248"
       onclick="document.getElementById('social').style.display='none'">Đóng</button>
@@ -181,7 +183,7 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
 
 <script>
 const $=s=>document.querySelector(s);
-let ws,myId,me={name:"Khách",color:"#5865f2",frame:"none"},channel="chung",users=[];
+let ws,myId,me={name:"Khách",color:"#5865f2",frame:"none"},channel="home",users=[];
 let localStream=null,peers={};
 const themes=[["#1e1f22","#2b2d31","#313338","#5865f2"],["#0f2027","#16323f","#1b3a4b","#00b4d8"],
 ["#241423","#331a33","#3f2140","#ff5da2"],["#f2f3f5","#e3e5e8","#ffffff","#5865f2"]];let ti=0;
@@ -215,10 +217,34 @@ async function auth(){
   me={name:d.name,color:body.color,frame:body.frame};enterApp();}
 $("#enter").onclick=auth;
 $("#pass").onkeydown=e=>{if(e.key==="Enter")auth();};
+function showHome(){
+  channel="home";$("#ctitle").textContent="Bạn bè";
+  document.querySelectorAll(".chan[data-c]").forEach(x=>x.hidden=true);
+  const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===me.name||f.to===me.name))
+    .map(f=>f.from===me.name?f.to:f.from);
+  $("#msgs").innerHTML=`<div style="max-width:640px;margin:48px auto;padding:0 24px">
+    <img src="/logo.svg" width="72" height="72" style="border-radius:18px" alt="Phonix">
+    <h2 style="font-size:28px;margin:16px 0 6px">Chào ${esc(me.name)}</h2>
+    <p style="color:var(--mut);line-height:1.6">Kết bạn rồi bấm vào tên bạn để nhắn riêng.
+    Muốn đông vui hơn thì tạo máy chủ hoặc tham gia máy chủ của bạn bè.</p>
+    <div style="display:flex;gap:10px;margin:20px 0">
+      <button onclick="document.getElementById('friendsbtn').click()">Thêm Bạn Bè</button>
+      <button class="ghost" style="background:#2b2d31;color:#dbdee1"
+        onclick="document.getElementById('addserver').click()">Tạo / tham gia máy chủ</button>
+    </div>
+    ${pals.length?`<div style="font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.04em;margin:24px 0 8px">BẠN BÈ</div>`
+      +pals.map(n=>`<div class="mem" data-home-dm="${esc(n)}" style="cursor:pointer">
+        <span class="av" style="width:36px;height:36px;background:#5865f2">${esc(n[0].toUpperCase())}</span>
+        <span>${esc(n)}</span><span style="margin-left:auto;color:var(--mut);font-size:13px">Nhắn tin</span></div>`).join("")
+      :'<p style="color:var(--mut)">Chưa có bạn bè nào. Thêm người đầu tiên nhé.</p>'}
+  </div>`;
+  document.querySelectorAll("[data-home-dm]").forEach(b=>b.onclick=()=>
+    openChannel(dmChannel(me.name,b.dataset.homeDm),"@ "+b.dataset.homeDm));
+}
 function enterApp(){
   $("#myname").textContent=me.name;const av=$("#myav");av.textContent=me.name[0].toUpperCase();
   av.style.background=me.color||"#5865f2";av.className="av "+(me.frame||"none");
-  $("#join").style.display="none";connect();}
+  $("#join").style.display="none";connect();showHome();}
 if(token){/* có phiên cũ: vẫn hiện đăng nhập cho chắc, tên gợi ý sẵn */}
 function connect(){
   ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
@@ -287,13 +313,26 @@ function renderSocial(){renderDMs();
     $("#social").style.display="none";openChannel(dmChannel(my,b.dataset.dm),"@ "+b.dataset.dm);});
   $("#serverlist").innerHTML=social.servers.map(sv=>{
     const joined=sv.members.includes(my);
+    const canRole=sv.owner===my||(sv.roles&&sv.roles[my]==="admin");
+    const members=joined?sv.members.map(m=>{
+      const role=sv.owner===m?"Chủ máy chủ":(sv.roles&&sv.roles[m]==="admin"?"Admin":"Thành viên");
+      const btn=canRole&&m!==my?` <button data-role="${sv.id}|${esc(m)}|${role==="Admin"?"member":"admin"}"
+        style="padding:3px 9px;font-size:12px">${role==="Admin"?"Hạ quyền":"Lên Admin"}</button>`:"";
+      return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0 4px 14px;color:var(--mut);font-size:14px">
+        ${esc(m)}<span style="font-size:12px">· ${role}</span>${btn}</div>`;}).join(""):"";
     return `<div class="mem" data-sv="${sv.id}" style="cursor:pointer">${esc(sv.name)}
-      <span style="margin-left:auto;color:var(--mut);font-size:13px">${joined?"Vào":"Tham gia"} · ${sv.members.length} người</span></div>`;}).join("")
+      <span style="margin-left:auto;color:var(--mut);font-size:13px">${joined?"Vào":"Tham gia"} · ${sv.members.length} người</span></div>
+      ${joined?`<div style="padding:2px 0 6px 14px;color:var(--mut);font-size:12px">Mã mời: ${sv.id}</div>${members}`:""}`;}).join("")
     ||'<div style="color:var(--mut);font-size:14px">Chưa có máy chủ nào.</div>';
+  document.querySelectorAll("[data-role]").forEach(b=>b.onclick=e=>{
+    e.stopPropagation();sendSocial("server_role",b.dataset.role);});
   document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{
     const sv=social.servers.find(x=>x.id===b.dataset.sv);
     if(!sv.members.includes(my))sendSocial("server_join",sv.id);
-    $("#social").style.display="none";openChannel(sv.id+":chung","# chung · "+sv.name);});
+    $("#social").style.display="none";
+    document.querySelectorAll(".chan[data-c]").forEach(x=>{
+      x.hidden=false;x.dataset.c=sv.id+":"+x.dataset.c.split(":").pop();});
+    openChannel(sv.id+":chung","# chung · "+sv.name);});
 }
 $("#settingsbtn").onclick=()=>{$("#settings").style.display="grid";};
 $("#langslot").appendChild($("#lang"));
@@ -301,6 +340,7 @@ $("#lang").style.width="100%";
 $("#addserver").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();};
 $("#friendsbtn").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();};
 $("#friendadd").onclick=()=>{const n=$("#friendname").value.trim();if(n)sendSocial("friend_add",n);$("#friendname").value="";};
+$("#serverjoin").onclick=()=>{const n=$("#joincode").value.trim();if(n)sendSocial("server_join",n);$("#joincode").value="";};
 $("#servercreate").onclick=()=>{const n=$("#servername").value.trim();if(n)sendSocial("server_create",n);$("#servername").value="";};
 function renderMembers(){$("#count").textContent=users.length;
   $("#mlist").innerHTML=users.map((u,i)=>`<div class="mem" data-i="${i}" style="cursor:pointer"><div class="av ${u.frame}" style="width:30px;height:30px;background:${u.color}">${esc(u.name[0].toUpperCase())}</div>${esc(u.name)}<span class="dot"></span></div>`).join("");

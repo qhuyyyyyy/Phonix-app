@@ -1,3 +1,4 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
 //! Phonix — nền tảng nhắn tin nhẹ, viết bằng Rust.
 //! Một binary duy nhất: HTTP + WebSocket realtime + tín hiệu gọi WebRTC.
 //! Không database ngoài, không framework JS nặng: client là HTML/CSS/JS thuần nhúng trong binary.
@@ -382,9 +383,31 @@ async fn main() {
     if std::env::var("PHONIX_NO_OPEN").is_err() {
         let url = format!("http://127.0.0.1:{port}");
         #[cfg(windows)]
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", "start", "", &url])
-            .spawn();
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let edge = [
+                r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            ];
+            let mut opened = false;
+            for path in edge {
+                if std::path::Path::new(path).exists() {
+                    opened = std::process::Command::new(path)
+                        .args([&format!("--app={url}"), "--window-size=1280,800"])
+                        .creation_flags(CREATE_NO_WINDOW)
+                        .spawn()
+                        .is_ok();
+                    if opened { break; }
+                }
+            }
+            if !opened {
+                let _ = std::process::Command::new("cmd")
+                    .args(["/C", "start", "", &url])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn();
+            }
+        }
         #[cfg(target_os = "macos")]
         let _ = std::process::Command::new("open").arg(&url).spawn();
         #[cfg(all(unix, not(target_os = "macos")))]
@@ -503,7 +526,7 @@ async fn handle_socket(socket: WebSocket, app: App) {
                 broadcast(&app, msg);
             }
             Some("social") | Some("friend_add") | Some("friend_accept")
-            | Some("server_create") | Some("server_join") => {
+            | Some("server_create") | Some("server_join") | Some("server_role") => {
                 if let Some(user) = &me {
                     let my = user["name"].as_str().unwrap_or("").to_string();
                     let kind = msg.get("type").and_then(Value::as_str).unwrap_or("");
@@ -530,13 +553,30 @@ async fn handle_socket(socket: WebSocket, app: App) {
                                 .duration_since(std::time::UNIX_EPOCH).unwrap().as_millis());
                             store["servers"].as_array_mut().unwrap().push(json!({
                                 "id": sid, "name": arg.chars().take(32).collect::<String>(),
-                                "owner": my, "members": [my]}));
+                                "owner": my, "members": [my], "roles": {my.clone(): "admin"}}));
                         }
                         "server_join" => {
                             for sv in store["servers"].as_array_mut().unwrap() {
                                 if sv["id"] == arg {
                                     let members = sv["members"].as_array_mut().unwrap();
                                     if !members.iter().any(|m| m == &my) { members.push(json!(my)); }
+                                }
+                            }
+                        }
+                        "server_role" => {
+                            // arg dạng "serverId|username|admin" hoặc "...|member".
+                            // Chỉ chủ máy chủ hoặc admin mới set role được.
+                            let parts: Vec<&str> = arg.split('|').collect();
+                            if parts.len() == 3 {
+                                for sv in store["servers"].as_array_mut().unwrap() {
+                                    if sv["id"] == parts[0] {
+                                        let is_owner = sv["owner"] == my;
+                                        let is_admin = sv["roles"][&my].as_str() == Some("admin");
+                                        if is_owner || is_admin {
+                                            if sv.get("roles").is_none() { sv["roles"] = json!({}); }
+                                            sv["roles"][parts[1]] = json!(parts[2]);
+                                        }
+                                    }
                                 }
                             }
                         }
