@@ -116,26 +116,36 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
       onclick="document.getElementById('settings').style.display='none'">Đóng</button>
   </div>
 </div>
-<div id="social" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:26">
-  <div style="width:min(420px,94vw);max-height:86vh;overflow:auto;background:#313338;border-radius:12px;padding:20px">
-    <h3 style="margin:0 0 12px">Bạn bè</h3>
-    <div style="display:flex;gap:8px"><input id="friendname" placeholder="Tên đăng nhập của bạn" style="flex:1">
-    <button id="friendadd">Kết bạn</button></div>
+<div id="friendsmodal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:26">
+  <div style="width:min(440px,94vw);max-height:86vh;overflow:auto;background:#313338;border-radius:12px;padding:22px">
+    <h3 style="margin:0 0 4px;font-size:20px">Thêm bạn bè</h3>
+    <p style="color:var(--mut);font-size:14px;margin:0 0 14px">Nhập tên đăng nhập rồi bấm Tìm. Tìm thấy người thì bấm dấu + kế bên để gửi lời mời kết bạn.</p>
+    <div style="display:flex;gap:8px"><input id="friendname" placeholder="Tìm tên đăng nhập..." style="flex:1">
+    <button id="friendsearch">Tìm</button></div>
     <div id="peoplelist" style="margin:14px 0"></div>
-    <div id="friendlist" style="margin:14px 0"></div>
-    <h3 style="margin:18px 0 12px">Tạo máy chủ của bạn</h3>
+    <h4 style="margin:16px 0 8px">Hộp thư — lời mời kết bạn</h4>
+    <div id="friendlist"></div>
+    <button class="ghost" style="width:100%;justify-content:center;background:#3f4248;margin-top:14px"
+      onclick="document.getElementById('friendsmodal').style.display='none'">Đóng</button>
+  </div>
+</div>
+<div id="servermodal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:26">
+  <div style="width:min(440px,94vw);max-height:86vh;overflow:auto;background:#313338;border-radius:12px;padding:22px">
+    <h3 style="margin:0 0 4px;font-size:20px">Tạo máy chủ của bạn</h3>
+    <p style="color:var(--mut);font-size:14px;margin:0 0 14px">Chọn mẫu hoặc tự đặt tên. Máy chủ là nơi bạn và bạn bè tụ họp, có kênh riêng, role và quản trị.</p>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
-      <button data-template="Bạn bè" class="ghost" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:14px 6px">Bạn bè</button>
-      <button data-template="Game" class="ghost" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:14px 6px">Game</button>
-      <button data-template="Sở thích" class="ghost" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:14px 6px">Sở thích</button>
+      <button data-template="Bạn bè" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:16px 6px">Bạn bè</button>
+      <button data-template="Game" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:16px 6px">Game</button>
+      <button data-template="Sở thích" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:16px 6px">Sở thích</button>
     </div>
     <div style="display:flex;gap:8px"><input id="servername" placeholder="Tên máy chủ mới" style="flex:1">
     <button id="servercreate">Tạo</button></div>
-    <div style="display:flex;gap:8px;margin-top:10px"><input id="joincode" placeholder="Mã mời máy chủ" style="flex:1">
+    <h4 style="margin:20px 0 8px">Tham gia máy chủ</h4>
+    <div style="display:flex;gap:8px"><input id="joincode" placeholder="Mã mời máy chủ" style="flex:1">
     <button id="serverjoin">Tham gia</button></div>
     <div id="serverlist" style="margin:14px 0"></div>
     <button class="ghost" style="width:100%;justify-content:center;background:#3f4248"
-      onclick="document.getElementById('social').style.display='none'">Đóng</button>
+      onclick="document.getElementById('servermodal').style.display='none'">Đóng</button>
   </div>
 </div>
 <div id="callpop" style="position:fixed;right:18px;bottom:18px;width:300px;background:#232428;
@@ -382,7 +392,7 @@ function renderSocial(){renderDMs();
       x.hidden=false;x.dataset.c=sv.id+":"+x.dataset.c.split(":").pop();});
     openChannel(sv.id+":chung","# chung · "+sv.name);});
 }
-$("#railadd").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();};
+$("#railadd").onclick=()=>{$("#servermodal").style.display="grid";sendSocial("social","");renderSocial();};
 $("#railhome").onclick=()=>showHome();
 const BANNERS=[["Samurai","linear-gradient(135deg,#1a1b2e,#7a1f1f 55%,#e8913a)"],
  ["Phượng hoàng","linear-gradient(135deg,#232428,#e8913a)"],
@@ -400,6 +410,7 @@ $("#savesettings").onclick=()=>{
   $("#settings").style.display="none";};
 function renderPeople(){
   const q=($("#friendname").value||"").trim().toLowerCase();
+  if(!q){$("#peoplelist").innerHTML='<p style="color:var(--mut);font-size:14px">Nhập tên rồi bấm Tìm nhé.</p>';return;}
   const pals=new Set(social.friends.filter(f=>f.status==="accepted")
     .flatMap(f=>[f.from,f.to]));
   $("#peoplelist").innerHTML=users.filter(u=>u.name!==me.name&&(!q||u.name.toLowerCase().includes(q)))
@@ -408,13 +419,12 @@ function renderPeople(){
       :`<button data-addfriend="${esc(u.name)}" title="Kết bạn" style="margin-left:auto;padding:4px 12px">+</button>`}</div>`).join("");
   document.querySelectorAll("[data-addfriend]").forEach(b=>b.onclick=()=>sendSocial("friend_add",b.dataset.addfriend));
 }
-$("#friendname").oninput=renderPeople;
+$("#friendsearch").onclick=renderPeople;$("#friendname").onkeydown=e=>{if(e.key==="Enter")renderPeople();};
 $("#settingsbtn").onclick=()=>{$("#settings").style.display="grid";};
 $("#langslot").appendChild($("#lang"));
 $("#lang").style.width="100%";
 $("#addserver").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();};
-$("#friendsbtn").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();renderPeople();};
-$("#friendadd").onclick=()=>{const n=$("#friendname").value.trim();if(n)sendSocial("friend_add",n);$("#friendname").value="";};
+$("#friendsbtn").onclick=()=>{$("#friendsmodal").style.display="grid";sendSocial("social","");renderSocial();};
 $("#serverjoin").onclick=()=>{const n=$("#joincode").value.trim();if(n)sendSocial("server_join",n);$("#joincode").value="";};
 document.querySelectorAll("[data-template]").forEach(b=>b.onclick=()=>{
   $("#servername").value="Máy chủ "+b.dataset.template+" của "+me.name;$("#servername").focus();});
