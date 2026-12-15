@@ -545,7 +545,9 @@ async fn handle_socket(socket: WebSocket, app: App) {
             }
             Some("social") | Some("friend_add") | Some("friend_accept")
             | Some("server_create") | Some("server_join") | Some("server_role")
-            | Some("server_ban") | Some("update_profile") => {
+            | Some("server_ban") | Some("update_profile") | Some("channel_create")
+            | Some("server_rename") | Some("msg_edit") | Some("msg_delete")
+            | Some("msg_react") | Some("msg_pin") => {
                 if let Some(user) = &me {
                     let my = user["name"].as_str().unwrap_or("").to_string();
                     let kind = msg.get("type").and_then(Value::as_str).unwrap_or("");
@@ -626,6 +628,60 @@ async fn handle_socket(socket: WebSocket, app: App) {
                                 for field in ["color", "frame", "banner"] {
                                     if let Some(v) = p[field].as_str() {
                                         store["accounts"][&key][field] = json!(v);
+                                    }
+                                }
+                            }
+                        }
+                        "channel_create" => {
+                            let parts: Vec<&str> = arg.splitn(2, '|').collect();
+                            if parts.len() == 2 {
+                                for sv in store["servers"].as_array_mut().unwrap() {
+                                    if sv["id"] == parts[0]
+                                        && sv["members"].as_array().is_some_and(|m| m.iter().any(|x| x == &my)) {
+                                        if sv.get("channels").is_none() {
+                                            sv["channels"] = json!(["chung", "game", "mmo"]);
+                                        }
+                                        let name = parts[1].trim().to_lowercase().replace(' ', "-");
+                                        if !name.is_empty()
+                                            && !sv["channels"].as_array().unwrap().iter().any(|c| c == &name) {
+                                            sv["channels"].as_array_mut().unwrap().push(json!(name));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        "server_rename" => {
+                            let parts: Vec<&str> = arg.splitn(2, '|').collect();
+                            if parts.len() == 2 {
+                                for sv in store["servers"].as_array_mut().unwrap() {
+                                    if sv["id"] == parts[0] && sv["owner"] == my {
+                                        sv["name"] = json!(parts[1].trim());
+                                    }
+                                }
+                            }
+                        }
+                        "msg_edit" | "msg_delete" | "msg_react" | "msg_pin" => {
+                            let parts: Vec<&str> = arg.splitn(2, '|').collect();
+                            let ts: i64 = parts[0].parse().unwrap_or(0);
+                            if let Some(list) = store["messages"].as_array_mut() {
+                                for m in list.iter_mut() {
+                                    if m["ts"].as_i64() == Some(ts) {
+                                        match kind {
+                                            "msg_edit" if m["name"] == my && parts.len() == 2 => {
+                                                m["text"] = json!(parts[1]); m["edited"] = json!(true);
+                                            }
+                                            "msg_delete" if m["name"] == my => {
+                                                m["text"] = json!("Tin nhắn đã bị xoá");
+                                                m["deleted"] = json!(true);
+                                            }
+                                            "msg_react" => {
+                                                if m.get("reactions").is_none() { m["reactions"] = json!({}); }
+                                                let r = m["reactions"]["❤"].as_i64().unwrap_or(0);
+                                                m["reactions"]["❤"] = json!(r + 1);
+                                            }
+                                            "msg_pin" => { m["pinned"] = json!(true); }
+                                            _ => {}
+                                        }
                                     }
                                 }
                             }
