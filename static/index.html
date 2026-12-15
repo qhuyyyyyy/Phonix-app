@@ -40,7 +40,7 @@ button.ghost{background:#3f4248}button.danger{background:#da373c}
 #videos video{width:190px;border-radius:10px;background:#000;border:2px solid #3f4248}
 #join{position:fixed;inset:0;display:grid;place-items:center;z-index:9;
   background:linear-gradient(160deg,#1a1b2e 0%,#232428 55%,#2b1d16 100%)}
-#join::before{content:"";position:absolute;inset:0;background:url(/logo.webp) center/520px no-repeat;
+#join::before{content:"";position:absolute;inset:0;background:url(/logo.svg) center/520px no-repeat;
   opacity:.14;filter:blur(2px)}
 #join .card{position:relative;background:#313338;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
 .iconbtn{padding:8px;border-radius:8px;color:#b5bac1;background:transparent}
@@ -64,15 +64,22 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
 </style>
 </head>
 <body>
-<div id="servers"><div class="srv" title="Phonix" style="background:none;border:0"><img src="/logo.webp" width="48" height="48" style="border-radius:50%" alt="Phonix"></div><div class="srv" style="background:#23a55a">+</div></div>
+<div id="servers"><div class="srv" title="Phonix" style="background:none;border:0"><img src="/logo.svg" width="48" height="48" style="border-radius:50%" alt="Phonix"></div><div class="srv" style="background:#23a55a">+</div></div>
 <aside id="side">
-  <h1>Phonix <span class="badge">miễn phí</span></h1>
-  <div class="chan" id="friendsbtn">Bạn bè</div>
+  <h1 style="font-size:19px">Các tin nhắn</h1>
+  <div style="display:flex;gap:8px;padding:0 10px 10px">
+    <button id="friendsbtn" style="flex:1;background:#2b2d31;color:#dbdee1;justify-content:center">Thêm Bạn Bè</button>
+    <button id="addserver" title="Tạo máy chủ" style="background:#5865f2;padding:8px 13px">+</button>
+  </div>
+  <div id="dmlist"></div>
+  <div style="padding:10px 14px 4px;font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.04em">KÊNH</div>
   <div class="chan on" data-c="chung"># chung</div>
   <div class="chan" data-c="game"># game</div>
   <div class="chan" data-c="mmo"># mmo</div>
   <div class="chan" data-c="voice"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Phòng thoại</div>
-  <div id="me"><div class="av" id="myav" style="width:34px;height:34px">?</div><div><b id="myname">Khách</b><div style="color:var(--mut);font-size:12px">online</div></div></div>
+  <div id="me"><div class="av" id="myav" style="width:34px;height:34px">?</div>
+  <div style="flex:1;min-width:0"><b id="myname">Khách</b><div style="color:var(--mut);font-size:12px">Trực tuyến</div></div>
+  <button class="ghost iconbtn" id="settingsbtn" title="Cài đặt"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg></button></div>
 </aside>
 <main id="main">
   <div id="top"><b id="ctitle"># chung</b><span style="color:var(--mut);font-size:13px">mọi tính năng Pro đều miễn phí</span><div class="sp"></div>
@@ -88,6 +95,16 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
   <div id="box"><input id="input" placeholder="Nhắn tin... (Enter để gửi)" autocomplete="off"><button id="send">Gửi</button></div>
 </main>
 <aside id="members"><h3>Đang online — <span id="count">0</span></h3><div id="mlist"></div></aside>
+<div id="settings" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:27">
+  <div style="width:min(400px,94vw);background:#313338;border-radius:12px;padding:22px">
+    <h3 style="margin:0 0 16px">Cài đặt</h3>
+    <label style="font-size:13px;color:var(--mut)">Ngôn ngữ / Language</label>
+    <div id="langslot" style="margin:8px 0 18px"></div>
+    <div class="credit" style="text-align:left;margin:0 0 18px">Phonix được phát triển và làm bởi <b style="color:#dbdee1">Quang Huy</b></div>
+    <button class="ghost" style="width:100%;justify-content:center;background:#3f4248"
+      onclick="document.getElementById('settings').style.display='none'">Đóng</button>
+  </div>
+</div>
 <div id="social" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:26">
   <div style="width:min(420px,94vw);max-height:86vh;overflow:auto;background:#313338;border-radius:12px;padding:20px">
     <h3 style="margin:0 0 12px">Bạn bè</h3>
@@ -120,7 +137,7 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
 
 <div id="welcome" style="position:fixed;inset:0;background:#1e1f22;display:none;place-items:center;z-index:30">
   <div style="text-align:center;max-width:520px;padding:32px">
-    <img src="/logo.webp" width="120" height="120" style="border-radius:28px" alt="Phonix">
+    <img src="/logo.svg" width="120" height="120" style="border-radius:28px" alt="Phonix">
     <h1 id="wtitle" style="font-size:34px;margin:20px 0 8px;font-weight:650">Welcome to Phonix</h1>
     <p id="wsub" style="color:var(--mut);line-height:1.6">Một giải pháp thay thế nền tảng nhắn tin. Nhẹ, gọn, tối giản.</p>
     <div id="wbar" style="height:6px;background:#2b2d31;border-radius:99px;margin:26px 0 10px;overflow:hidden;display:none">
@@ -132,18 +149,25 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
 </div>
 <div id="join"><div class="card">
   <div style="text-align:center;margin-bottom:8px">
-    <img src="/logo.webp" width="84" height="84" style="border-radius:20px" alt="Phonix">
+    <img src="/logo.svg" width="84" height="84" style="border-radius:20px" alt="Phonix">
   </div>
   <h2 style="text-align:center;font-size:28px">Phonix</h2>
   <p style="text-align:center">Chat, gọi thoại, Facetime với bạn bè.<br>Trang trí miễn phí cho mọi tài khoản.</p>
   <input id="name" placeholder="Tên đăng nhập" maxlength="24" autocomplete="username">
   <input id="pass" type="password" placeholder="Mật khẩu (tối thiểu 8 ký tự)" autocomplete="current-password">
   <div id="regfields" hidden>
+    <label style="font-size:13px;color:var(--mut)">Email nhận mã xác minh</label>
+    <input id="email" type="email" placeholder="ban@gmail.com" autocomplete="email">
     <label style="font-size:13px;color:var(--mut)">Màu avatar (free)</label>
     <input type="color" id="color" value="#5865f2" style="height:42px;padding:4px">
     <label style="font-size:13px;color:var(--mut)">Khung avatar Nitro (free)</label>
     <select id="frame"><option value="none">Không khung</option><option value="gold">Vàng</option>
     <option value="neon">Neon</option><option value="rainbow">Cầu vồng</option></select>
+  </div>
+  <div id="codewrap" hidden>
+    <label style="font-size:13px;color:var(--mut)">Mã xác minh đã gửi về email</label>
+    <input id="code" inputmode="numeric" maxlength="6" placeholder="6 chữ số"
+      style="letter-spacing:8px;text-align:center;font-size:20px">
   </div>
   <div id="autherr" style="color:#f23f43;font-size:14px;min-height:20px"></div>
   <button id="enter">Đăng nhập</button>
@@ -176,11 +200,17 @@ $("#toggle").onclick=()=>{
   $("#toggle").textContent=authMode==="login"?"Chưa có tài khoản? Đăng ký":"Đã có tài khoản? Đăng nhập";};
 async function auth(){
   const body={username:$("#name").value.trim(),password:$("#pass").value,
-    color:$("#color").value,frame:$("#frame").value};
-  const r=await fetch("/api/"+authMode,{method:"POST",
+    color:$("#color").value,frame:$("#frame").value,email:$("#email").value.trim(),
+    code:$("#code").value.trim(),
+    device:localStorage.getItem("phonix_device")||(()=>{const d=crypto.randomUUID();
+      localStorage.setItem("phonix_device",d);return d;})()};
+  const path=$("#codewrap").hidden?authMode:"verify";
+  const r=await fetch("/api/"+path,{method:"POST",
     headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const d=await r.json();
   if(!r.ok){$("#autherr").textContent=d.error||"Có lỗi, thử lại nhé.";return;}
+  if(d.need_code){$("#codewrap").hidden=false;$("#enter").textContent="Xác minh";
+    $("#autherr").style.color="#23a55a";$("#autherr").textContent=d.message;$("#code").focus();return;}
   token=d.token;localStorage.setItem("phonix_token",token);
   me={name:d.name,color:body.color,frame:body.frame};enterApp();}
 $("#enter").onclick=auth;
@@ -230,7 +260,18 @@ function sendSocial(type,name){ws.send(JSON.stringify({type,name}));}
 function dmChannel(a,b){return "dm:"+[a,b].sort().join("|");}
 function openChannel(c,title){channel=c;$("#ctitle").textContent=title;$("#msgs").innerHTML="";
   ws.send(JSON.stringify({type:"social"}));}
-function renderSocial(){
+function renderDMs(){
+  const my=me.name;
+  const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===my||f.to===my))
+    .map(f=>f.from===my?f.to:f.from);
+  $("#dmlist").innerHTML=pals.map(n=>`<div class="chan" data-side-dm="${esc(n)}"
+    style="display:flex;align-items:center;gap:10px">
+    <span class="av" style="width:32px;height:32px;background:#5865f2;font-size:14px">${esc(n[0].toUpperCase())}</span>
+    <span>${esc(n)}</span></div>`).join("");
+  document.querySelectorAll("[data-side-dm]").forEach(b=>b.onclick=()=>
+    openChannel(dmChannel(my,b.dataset.sideDm),"@ "+b.dataset.sideDm));
+}
+function renderSocial(){renderDMs();
   const my=me.name;
   const req=social.friends.filter(f=>f.to===my&&f.status==="pending");
   const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===my||f.to===my))
@@ -254,6 +295,10 @@ function renderSocial(){
     if(!sv.members.includes(my))sendSocial("server_join",sv.id);
     $("#social").style.display="none";openChannel(sv.id+":chung","# chung · "+sv.name);});
 }
+$("#settingsbtn").onclick=()=>{$("#settings").style.display="grid";};
+$("#langslot").appendChild($("#lang"));
+$("#lang").style.width="100%";
+$("#addserver").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();};
 $("#friendsbtn").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();};
 $("#friendadd").onclick=()=>{const n=$("#friendname").value.trim();if(n)sendSocial("friend_add",n);$("#friendname").value="";};
 $("#servercreate").onclick=()=>{const n=$("#servername").value.trim();if(n)sendSocial("server_create",n);$("#servername").value="";};

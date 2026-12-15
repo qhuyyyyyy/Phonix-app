@@ -30,7 +30,7 @@ use std::{
 use tokio::sync::broadcast;
 
 const INDEX: &str = include_str!("../static/index.html");
-const LOGO: &[u8] = include_bytes!("../assets/logo.webp");
+const LOGO: &[u8] = include_bytes!("../assets/logo.svg");
 
 #[derive(Clone)]
 struct App {
@@ -91,6 +91,12 @@ struct AuthReq {
     color: Option<String>,
     #[serde(default)]
     frame: Option<String>,
+    #[serde(default)]
+    email: Option<String>,
+    #[serde(default)]
+    code: Option<String>,
+    #[serde(default)]
+    device: Option<String>,
 }
 
 fn issue_token(app: &App, username: &str) -> String {
@@ -122,12 +128,113 @@ async fn register(State(app): State<App>, Json(req): Json<AuthReq>) -> impl Into
         "color": req.color.unwrap_or_else(|| "#5865f2".into()),
         "frame": req.frame.unwrap_or_else(|| "none".into()),
         "banner": "#2b2d31",
+        "email": req.email.clone().unwrap_or_default(),
         "created_at": std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(),
     });
     save_store(&store);
     drop(store);
+    let email = req.email.clone().unwrap_or_default();
+    if !email.is_empty() && std::env::var("SMTP_HOST").is_ok() {
+        let code = format!("{:06}", rand_code());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        {
+            let mut store = app.store.lock().unwrap();
+            let key = name.to_lowercase();
+            store["accounts"][&key]["verify_hash"] = json!(sha256_hex(&code));
+            store["accounts"][&key]["verify_exp"] = json!(now + 600);
+            save_store(&store);
+        }
+        let display = name.clone();
+        tokio::spawn(async move { send_verify_mail(&email, &display, &code).await });
+        return (StatusCode::OK, Json(json!({"need_code": true,
+            "message": "Đã gửi mã xác minh về email của bạn."})));
+    }
     let token = issue_token(&app, &name);
+    (StatusCode::OK, Json(json!({"token": token, "name": name})))
+}
+
+fn rand_code() -> u32 {
+    let mut b = [0u8; 4];
+    let _ = getrandom::fill(&mut b);
+    100000 + (u32::from_le_bytes(b) % 900000)
+}
+
+fn verify_mail_html(name: &str, code: &str) -> String {
+    format!(r#"<!DOCTYPE html><html><body style="margin:0;background:#1e1f22;font-family:Segoe UI,Arial,sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
+<table width="520" cellpadding="0" cellspacing="0" style="background:#2b2d31;border-radius:16px;overflow:hidden">
+<tr><td style="background:linear-gradient(135deg,#1a1b2e,#2b1d16);padding:36px;text-align:center">
+<div style="font-size:34px;font-weight:700;color:#fff;letter-spacing:.5px">Phonix</div>
+<div style="color:#b5bac1;font-size:14px;margin-top:6px">Nhẹ, gọn, tối giản</div></td></tr>
+<tr><td style="padding:36px;color:#dbdee1">
+<p style="margin:0 0 12px;font-size:16px">Chào {name},</p>
+<p style="margin:0 0 24px;line-height:1.6;color:#b5bac1">Ai đó vừa đăng nhập vào tài khoản Phonix của bạn. Nhập mã dưới đây để xác minh đó là bạn. Mã có hiệu lực trong 10 phút.</p>
+<div style="background:#1e1f22;border:1px solid #3f4248;border-radius:12px;padding:22px;text-align:center">
+<span style="font-size:38px;font-weight:700;letter-spacing:12px;color:#e8913a">{code}</span></div>
+<p style="margin:24px 0 0;line-height:1.6;color:#949ba4;font-size:13px">Không phải bạn? Đổi mật khẩu ngay và đừng chia sẻ mã này với bất kỳ ai. Đội Phonix không bao giờ hỏi mã xác minh của bạn.</p>
+</td></tr>
+<tr><td style="padding:20px 36px;border-top:1px solid #3f4248;color:#949ba4;font-size:12px">
+Phonix được phát triển và làm bởi Quang Huy</td></tr>
+</table></td></tr></table></body></html>"#)
+}
+
+async fn send_verify_mail(email: &str, name: &str, code: &str) {
+    use lettre::{message::header::ContentType, AsyncSmtpTransport, AsyncTransport,
+                 Message, Tokio1Executor};
+    let host = std::env::var("SMTP_HOST").unwrap_or_default();
+    let user = std::env::var("SMTP_USER").unwrap_or_default();
+    let pass = std::env::var("SMTP_PASS").unwrap_or_default();
+    let from = std::env::var("SMTP_FROM").unwrap_or_else(|_| user.clone());
+    let Ok(mail) = Message::builder()
+        .from(format!("Phonix <{from}>").parse().unwrap())
+        .to(email.parse().unwrap())
+        .subject(format!("{code} là mã xác minh Phonix của bạn"))
+        .header(ContentType::TEXT_HTML)
+        .body(verify_mail_html(name, code)) else { return };
+    let mut builder = AsyncSmtpTransport::<Tokio1Executor>::relay(&host).unwrap();
+    if !user.is_empty() {
+        builder = builder.credentials(lettre::transport::smtp::authentication::Credentials::new(user, pass));
+    }
+    let _ = builder.build().send(mail).await;
+}
+
+async fn verify_code(State(app): State<App>, Json(req): Json<AuthReq>) -> impl IntoResponse {
+    let key = req.username.trim().to_lowercase();
+    let code = req.code.clone().unwrap_or_default();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let account = {
+        let store = app.store.lock().unwrap();
+        store["accounts"].get(&key).cloned()
+    };
+    let ok = account.as_ref().is_some_and(|a| {
+        a["verify_hash"].as_str() == Some(sha256_hex(code.trim()).as_str())
+            && a["verify_exp"].as_u64().unwrap_or(0) > now
+    });
+    if !ok {
+        return (StatusCode::UNAUTHORIZED,
+                Json(json!({"error": "Mã xác minh sai hoặc đã hết hạn."})));
+    }
+    {
+        let mut store = app.store.lock().unwrap();
+        store["accounts"][&key]["verify_hash"] = json!("");
+        store["accounts"][&key]["verify_exp"] = json!(0);
+        let device = req.device.clone().unwrap_or_default();
+        if !device.is_empty() {
+            if store["accounts"][&key].get("trusted_devices").is_none() {
+                store["accounts"][&key]["trusted_devices"] = json!([]);
+            }
+            let list = store["accounts"][&key]["trusted_devices"].as_array_mut().unwrap();
+            if !list.iter().any(|d| d.as_str() == Some(device.as_str())) {
+                list.push(json!(device));
+            }
+        }
+        save_store(&store);
+    }
+    let name = account.unwrap()["name"].as_str().unwrap_or("").to_string();
+    let token = issue_token(&app, &key);
     (StatusCode::OK, Json(json!({"token": token, "name": name})))
 }
 
@@ -208,6 +315,25 @@ async fn login(State(app): State<App>, Json(req): Json<AuthReq>) -> impl IntoRes
                 Json(json!({"error": "Sai tên đăng nhập hoặc mật khẩu."})));
     }
     app.login_fails.lock().unwrap().remove(&key);
+    let email = account.as_ref()
+        .and_then(|a| a["email"].as_str()).unwrap_or("").to_string();
+    let device = req.device.clone().unwrap_or_default();
+    let trusted = account.as_ref()
+        .and_then(|a| a["trusted_devices"].as_array())
+        .is_some_and(|list| list.iter().any(|d| d.as_str() == Some(device.as_str())));
+    if !email.is_empty() && std::env::var("SMTP_HOST").is_ok() && !trusted {
+        let code = format!("{:06}", rand_code());
+        {
+            let mut store = app.store.lock().unwrap();
+            store["accounts"][&key]["verify_hash"] = json!(sha256_hex(&code));
+            store["accounts"][&key]["verify_exp"] = json!(now + 600);
+            save_store(&store);
+        }
+        let name = account.as_ref().unwrap()["name"].as_str().unwrap_or("").to_string();
+        tokio::spawn(async move { send_verify_mail(&email, &name, &code).await });
+        return (StatusCode::OK, Json(json!({"need_code": true,
+            "message": "Thiết bị mới. Đã gửi mã xác minh về email của bạn."})));
+    }
     let name = account.unwrap()["name"].as_str().unwrap_or("").to_string();
     let token = issue_token(&app, &name);
     (StatusCode::OK, Json(json!({"token": token, "name": name})))
@@ -227,8 +353,8 @@ async fn main() {
     let router = Router::new()
         .route("/", get(|| async { Html(INDEX) }))
         .route("/health", get(|| async { "ok" }))
-        .route("/logo.webp", get(|| async {
-            ([(axum::http::header::CONTENT_TYPE, "image/webp")], LOGO)
+        .route("/logo.svg", get(|| async {
+            ([(axum::http::header::CONTENT_TYPE, "image/svg+xml")], LOGO)
         }))
         .route("/ws", get(ws_handler))
         .route("/api/register", post(register))
@@ -237,6 +363,7 @@ async fn main() {
             Json(json!({"google_client_id": std::env::var("GOOGLE_CLIENT_ID").unwrap_or_default()}))
         }))
         .route("/api/google", post(google_login))
+        .route("/api/verify", post(verify_code))
         .route("/api/version", get(version))
         .route("/api/bug", post(report_bug))
         .route("/api/bugs", get(list_bugs))
