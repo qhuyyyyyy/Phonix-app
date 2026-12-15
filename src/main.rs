@@ -373,8 +373,16 @@ async fn main() {
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(8787);
+    let mut listener = None;
+    let mut port = port;
+    for _ in 0..20 {
+        match tokio::net::TcpListener::bind(format!("0.0.0.0:{port}")).await {
+            Ok(l) => { listener = Some(l); break; }
+            Err(_) => port += 1,
+        }
+    }
+    let listener = listener.expect("Không tìm được cổng trống cho Phonix");
     let addr = format!("0.0.0.0:{port}");
-    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     if std::env::var("PHONIX_NO_UPDATE").is_err() {
         std::thread::spawn(check_update);
     }
@@ -490,6 +498,16 @@ async fn handle_socket(socket: WebSocket, app: App) {
             }
             Some("chat") => {
                 if let Some(user) = &me {
+                    let chan = msg.get("channel").and_then(Value::as_str).unwrap_or("");
+                    if let Some(sid) = chan.split(':').next().filter(|p| p.starts_with('s')) {
+                        let banned = {
+                            let store = app.store.lock().unwrap();
+                            store["servers"].as_array().is_some_and(|list| list.iter().any(|sv|
+                                sv["id"] == sid && sv["banned"].as_array().is_some_and(|b|
+                                    b.iter().any(|x| x == &user["name"]))))
+                        };
+                        if banned { continue; }
+                    }
                     let record = json!({
                         "from": user,
                         "channel": msg.get("channel").and_then(Value::as_str).unwrap_or("chung"),
@@ -526,7 +544,8 @@ async fn handle_socket(socket: WebSocket, app: App) {
                 broadcast(&app, msg);
             }
             Some("social") | Some("friend_add") | Some("friend_accept")
-            | Some("server_create") | Some("server_join") | Some("server_role") => {
+            | Some("server_create") | Some("server_join") | Some("server_role")
+            | Some("server_ban") | Some("update_profile") => {
                 if let Some(user) = &me {
                     let my = user["name"].as_str().unwrap_or("").to_string();
                     let kind = msg.get("type").and_then(Value::as_str).unwrap_or("");
@@ -576,6 +595,37 @@ async fn handle_socket(socket: WebSocket, app: App) {
                                             if sv.get("roles").is_none() { sv["roles"] = json!({}); }
                                             sv["roles"][parts[1]] = json!(parts[2]);
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        "server_ban" => {
+                            let parts: Vec<&str> = arg.split('|').collect();
+                            if parts.len() == 2 {
+                                for sv in store["servers"].as_array_mut().unwrap() {
+                                    if sv["id"] == parts[0] {
+                                        let can = sv["owner"] == my
+                                            || sv["roles"][&my].as_str() == Some("admin");
+                                        if can && sv["owner"] != parts[1] {
+                                            if sv.get("banned").is_none() { sv["banned"] = json!([]); }
+                                            let banned = sv["banned"].as_array_mut().unwrap();
+                                            if !banned.iter().any(|b| b == parts[1]) {
+                                                banned.push(json!(parts[1]));
+                                            }
+                                            sv["members"].as_array_mut().unwrap()
+                                                .retain(|m| m != parts[1]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        "update_profile" => {
+                            // arg dạng JSON {color, frame, banner}
+                            if let Ok(p) = serde_json::from_str::<Value>(&arg) {
+                                let key = my.to_lowercase();
+                                for field in ["color", "frame", "banner"] {
+                                    if let Some(v) = p[field].as_str() {
+                                        store["accounts"][&key][field] = json!(v);
                                     }
                                 }
                             }
