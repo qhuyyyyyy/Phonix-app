@@ -6,10 +6,6 @@ Phonix is a messaging app written in Rust. It ships as a single file. Open it, c
 
 Developed and made by **Quang Huy**.
 
-## Preview
-
-A short intro video, from first download to inside the app, is attached to the latest release: [Phonix releases](https://github.com/qhuyyyyyy/Phonix-app/releases).
-
 ## What's inside
 
 Chat in channels, see who is online, and pick up your history where you left it. Add friends by username, message them privately, or create your own server and let people join.
