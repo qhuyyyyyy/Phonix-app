@@ -340,7 +340,6 @@ async fn login(State(app): State<App>, Json(req): Json<AuthReq>) -> impl IntoRes
     (StatusCode::OK, Json(json!({"token": token, "name": name})))
 }
 
-#[tokio::main]
 #[cfg(windows)]
 fn desktop_shortcut() {
     // Lần đầu chạy exe: tạo icon Phonix ngoài Desktop, bấm vào là mở app.
@@ -356,6 +355,7 @@ fn desktop_shortcut() {
     }
 }
 
+#[tokio::main]
 async fn main() {
     #[cfg(windows)]
     desktop_shortcut();
