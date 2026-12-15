@@ -64,7 +64,7 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
 </style>
 </head>
 <body>
-<div id="servers"><div class="srv" id="railhome" title="Bạn bè" style="cursor:pointer" style="background:none;border:0"><img src="/logo.svg" width="48" height="48" style="border-radius:50%" alt="Phonix"></div><div class="srv" id="railadd" title="Tạo hoặc tham gia máy chủ" style="background:#23a55a;color:#fff;font-size:24px;cursor:pointer">+</div></div>
+<div id="servers"><div class="srv" id="railhome" title="Bạn bè" style="cursor:pointer" style="background:none;border:0"><img src="/logo.svg" width="48" height="48" style="border-radius:50%" alt="Phonix"></div><div id="railservers"></div><div class="srv" id="railadd" title="Tạo hoặc tham gia máy chủ" style="background:#23a55a;color:#fff;font-size:24px;cursor:pointer">+</div></div>
 <aside id="side">
   <h1 style="font-size:19px">Các tin nhắn</h1>
   <div style="display:flex;gap:8px;padding:0 10px 10px">
@@ -78,7 +78,8 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
   <div class="chan" data-c="chung" hidden># chung</div>
   <div class="chan" data-c="game" hidden># game</div>
   <div class="chan" data-c="mmo" hidden># mmo</div>
-  <div class="chan" data-c="voice" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Phòng thoại</div>
+  <div class="chan" id="voicechan" data-c="voice" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Phòng thoại</div>
+  <div id="voicetree" hidden style="padding:2px 0 8px 30px;color:var(--mut);font-size:14px"></div>
   <div id="me"><div class="av" id="myav" style="width:34px;height:34px">?</div>
   <div style="flex:1;min-width:0"><b id="myname">Khách</b><div style="color:var(--mut);font-size:12px">Trực tuyến</div></div>
   <button class="ghost iconbtn" id="settingsbtn" title="Cài đặt"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg></button></div>
@@ -351,7 +352,23 @@ function renderDMs(){
   document.querySelectorAll("[data-side-dm]").forEach(b=>b.onclick=()=>
     openChannel(dmChannel(my,b.dataset.sideDm),"@ "+b.dataset.sideDm));
 }
-function renderSocial(){renderDMs();
+function enterServer(sv){
+  if(!sv.members.includes(me.name))sendSocial("server_join",sv.id);
+  $("#servermodal").style.display="none";
+  $("#chancats").hidden=false;
+  document.querySelectorAll(".chan[data-c]").forEach(x=>{
+    x.hidden=false;x.dataset.c=sv.id+":"+x.dataset.c.split(":").pop();});
+  openChannel(sv.id+":chung","# chung · "+sv.name);
+}
+function renderRail(){
+  $("#railservers").innerHTML=social.servers.filter(sv=>sv.members.includes(me.name))
+    .map(sv=>`<div class="srv" data-rail-sv="${sv.id}" title="${esc(sv.name)}"
+      style="background:#313338;color:#fff;font-weight:700;font-size:15px;cursor:pointer;
+      display:grid;place-items:center">${esc(sv.name.trim().split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase())}</div>`).join("");
+  document.querySelectorAll("[data-rail-sv]").forEach(b=>b.onclick=()=>{
+    const sv=social.servers.find(x=>x.id===b.dataset.railSv);if(sv)enterServer(sv);});
+}
+function renderSocial(){renderDMs();renderRail();
   const my=me.name;
   const req=social.friends.filter(f=>f.to===my&&f.status==="pending");
   const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===my||f.to===my))
@@ -364,7 +381,7 @@ function renderSocial(){renderDMs();
     ||'<div style="color:var(--mut);font-size:14px">Chưa có bạn bè. Nhập tên của bạn ở trên để kết bạn.</div>';
   document.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>sendSocial("friend_accept",b.dataset.acc));
   document.querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>{
-    $("#social").style.display="none";openChannel(dmChannel(my,b.dataset.dm),"@ "+b.dataset.dm);});
+    $("#friendsmodal").style.display="none";openChannel(dmChannel(my,b.dataset.dm),"@ "+b.dataset.dm);});
   $("#serverlist").innerHTML=social.servers.map(sv=>{
     const joined=sv.members.includes(my);
     const canRole=sv.owner===my||(sv.roles&&sv.roles[my]==="admin");
@@ -384,13 +401,7 @@ function renderSocial(){renderDMs();
   document.querySelectorAll("[data-role]").forEach(b=>b.onclick=e=>{
     e.stopPropagation();sendSocial("server_role",b.dataset.role);});
   document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{
-    const sv=social.servers.find(x=>x.id===b.dataset.sv);
-    if(!sv.members.includes(my))sendSocial("server_join",sv.id);
-    $("#social").style.display="none";
-    $("#chancats").hidden=false;
-    document.querySelectorAll(".chan[data-c]").forEach(x=>{
-      x.hidden=false;x.dataset.c=sv.id+":"+x.dataset.c.split(":").pop();});
-    openChannel(sv.id+":chung","# chung · "+sv.name);});
+    const sv=social.servers.find(x=>x.id===b.dataset.sv);if(sv)enterServer(sv);});
 }
 $("#railadd").onclick=()=>{$("#servermodal").style.display="grid";sendSocial("social","");renderSocial();};
 $("#railhome").onclick=()=>showHome();
@@ -611,6 +622,13 @@ $("#callaccept").onclick=async()=>{$("#callpop").style.transform="translateX(340
 $("#calldecline").onclick=()=>{$("#callpop").style.transform="translateX(340px)";
   if(pendingCall){signal(pendingCall.from,"bye");pendingCall=null;}};
 if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
+$("#voicechan").onclick=async()=>{
+  const tree=$("#voicetree");tree.hidden=false;
+  tree.innerHTML=`<div style="border-left:2px solid #3f4248;padding-left:12px;margin-left:4px">
+    <div style="display:flex;align-items:center;gap:8px;color:#dbdee1">
+      <span class="av" style="width:24px;height:24px;background:${me.color||"#5865f2"};font-size:12px">${esc(me.name[0].toUpperCase())}</span>
+      ${esc(me.name)}<span style="color:#23a55a;font-size:12px">mic đang bật</span></div></div>`;
+  await startCall(false);};
 $("#call").onclick=()=>startCall(false);
 $("#vcall").onclick=()=>startCall(true);
 let sharing=false;
