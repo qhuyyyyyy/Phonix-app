@@ -101,8 +101,11 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <button class="ghost" id="share" hidden title="Chia sẻ màn hình"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 12V8m0 0-2.5 2.5M12 8l2.5 2.5M9 21h6"/></svg></button>
     <button class="danger" id="hang" hidden title="Cúp máy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/><path d="m4 4 16 16"/></svg></button>
   </div>
-  <div id="msgs"></div><div id="emojibar" hidden style="padding:8px 16px;font-size:22px;cursor:pointer">😀 😂 ❤️ 🔥 👍 🎉 😮 😢 🙏 💯</div><div id="typing"></div>
-  <div id="box" hidden><input id="input" placeholder="Nhắn tin... (Enter để gửi)" autocomplete="off"><button id="emoji" class="ghost" style="background:#3f4248">😀</button><button id="send">Gửi</button></div>
+  <div style="display:flex;gap:8px;padding:10px 16px 0">
+   <input id="searchbox" placeholder="Tìm tin nhắn..." style="flex:1">
+   <button id="pinnedbtn" class="ghost" style="background:#3f4248">Tin đã ghim</button></div>
+ <div id="msgs"></div><div id="emojibar" hidden style="padding:8px 16px;font-size:22px;cursor:pointer">😀 😂 ❤️ 🔥 👍 🎉 😮 😢 🙏 💯</div><div id="typing"></div>
+  <div id="box" hidden><button id="attach" class="ghost" style="background:#3f4248" title="Gửi ảnh">+</button><input type="file" id="attachfile" accept="image/*" hidden><input id="input" placeholder="Nhắn tin... (Enter để gửi)" autocomplete="off"><button id="emoji" class="ghost" style="background:#3f4248">😀</button><button id="send">Gửi</button></div>
 </main>
 <aside id="members"><h3>Đang online — <span id="count">0</span></h3><div id="mlist"></div></aside>
 <div id="settings" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:27">
@@ -495,12 +498,13 @@ function addMsg(m){const d=document.createElement("div");d.className="msg";
   d.innerHTML=`<div class="av ${m.from.frame}" style="background:${m.from.color}">${esc(m.from.name[0].toUpperCase())}</div>
   <div><span class="nm">${esc(m.from.name)}</span><span class="tm">${new Date(m.ts).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}</span>
   <button class="rep" title="Báo cáo tin nhắn này"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg> Báo cáo</button>
-  <div>${esc(m.text)}${m.edited?' <span style="color:var(--mut);font-size:11px">(đã sửa)</span>':""}
+  <div>${m.text.startsWith("[img]data:image")?`<img src="${m.text.slice(5)}" style="max-width:320px;border-radius:10px">`:esc(m.text)}${m.edited?' <span style="color:var(--mut);font-size:11px">(đã sửa)</span>':""}
   ${m.pinned?' <span style="color:#e8913a;font-size:12px">đã ghim</span>':""}
   ${m.reactions&&m.reactions["❤"]?` <span style="background:#2b2d31;border-radius:8px;padding:2px 8px;font-size:13px">❤ ${m.reactions["❤"]}</span>`:""}</div>
   <div style="display:flex;gap:6px;margin-top:4px">
     <button data-act="react" style="padding:3px 10px;font-size:12px;background:#2b2d31">❤</button>
     <button data-act="pin" style="padding:3px 10px;font-size:12px;background:#2b2d31">Ghim</button>
+    <button data-act="reply" style="padding:3px 10px;font-size:12px;background:#2b2d31">Trả lời</button>
     ${m.from.name===me.name?`<button data-act="edit" style="padding:3px 10px;font-size:12px;background:#2b2d31">Sửa</button>
     <button data-act="del" style="padding:3px 10px;font-size:12px;background:#da373c">Xoá</button>`:""}
   </div></div>`;
@@ -508,6 +512,7 @@ function addMsg(m){const d=document.createElement("div");d.className="msg";
     const act=b.dataset.act;
     if(act==="react")sendSocial("msg_react",String(m.ts));
     if(act==="pin")sendSocial("msg_pin",String(m.ts));
+    if(act==="reply"){$("#input").value="↪ "+m.from.name+": "+m.text.slice(0,60)+" | ";$("#input").focus();}
     if(act==="del"&&confirm("Xoá tin nhắn này?"))sendSocial("msg_delete",String(m.ts));
     if(act==="edit"){const v=prompt("Sửa tin nhắn",m.text);if(v)sendSocial("msg_edit",m.ts+"|"+v);}
     setTimeout(()=>ws.send(JSON.stringify({type:"social"})),300);});
@@ -684,6 +689,22 @@ $("#callaccept").onclick=async()=>{$("#callpop").style.transform="translateX(340
 $("#calldecline").onclick=()=>{$("#callpop").style.transform="translateX(340px)";
   if(pendingCall){signal(pendingCall.from,"bye");pendingCall=null;}};
 if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
+$("#attach").onclick=()=>$("#attachfile").click();
+$("#attachfile").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{
+    const scale=Math.min(1,800/img.width),c=document.createElement("canvas");
+    c.width=img.width*scale;c.height=img.height*scale;
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    ws.send(JSON.stringify({type:"chat",channel,text:"[img]"+c.toDataURL("image/jpeg",.8),ts:Date.now()}));};
+  img.src=URL.createObjectURL(f);};
+$("#searchbox").oninput=e=>{
+  const q=e.target.value.toLowerCase();
+  document.querySelectorAll("#msgs .msg").forEach(m=>{
+    m.style.display=!q||m.textContent.toLowerCase().includes(q)?"":"none";});};
+$("#pinnedbtn").onclick=()=>{
+  document.querySelectorAll("#msgs .msg").forEach(m=>{
+    m.style.display=m.textContent.includes("đã ghim")?"":"none";});};
 $("#emoji").onclick=()=>{$("#emojibar").hidden=!$("#emojibar").hidden;};
 $("#emojibar").onclick=e=>{if(e.target.textContent.trim())$("#input").value+=e.target.textContent.trim().split(" ")[0];};
 $("#newchan").onclick=()=>{
