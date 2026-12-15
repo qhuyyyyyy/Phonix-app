@@ -1,4 +1,4 @@
-//! Phonix — nền tảng chat thay thế Discord, viết bằng Rust.
+//! Phonix — nền tảng nhắn tin nhẹ, viết bằng Rust.
 //! Một binary duy nhất: HTTP + WebSocket realtime + tín hiệu gọi WebRTC.
 //! Không database ngoài, không framework JS nặng: client là HTML/CSS/JS thuần nhúng trong binary.
 
