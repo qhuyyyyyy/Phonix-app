@@ -117,6 +117,34 @@ fn issue_token(app: &App, username: &str) -> String {
     token
 }
 
+#[derive(serde::Deserialize)]
+struct SearchQ { q: Option<String> }
+
+/// Tìm tài khoản theo tên trong toàn bộ hệ thống, kể cả người đang offline.
+async fn search_users(State(app): State<App>, axum::extract::Query(q): axum::extract::Query<SearchQ>)
+    -> impl IntoResponse {
+    let needle = q.q.unwrap_or_default().trim().to_lowercase();
+    let store = app.store.lock().unwrap();
+    let mut out = Vec::new();
+    if let Some(accounts) = store["accounts"].as_object() {
+        for acc in accounts.values() {
+            let name = acc["name"].as_str().unwrap_or("");
+            if needle.is_empty() || name.to_lowercase().contains(&needle) {
+                out.push(json!({
+                    "name": name,
+                    "color": acc["color"].as_str().unwrap_or("#5865f2"),
+                    "frame": acc["frame"].as_str().unwrap_or("none"),
+                    "avatar": acc["avatar"].as_str().unwrap_or(""),
+                    "banner": acc["banner"].as_str().unwrap_or(""),
+                    "created_at": acc["created_at"].as_i64().unwrap_or(0),
+                }));
+            }
+            if out.len() >= 30 { break; }
+        }
+    }
+    Json(json!({"users": out}))
+}
+
 async fn register(State(app): State<App>, Json(req): Json<AuthReq>) -> impl IntoResponse {
     let name = req.username.trim().to_string();
     if name.len() < 3 || name.len() > 24 || req.password.len() < 8 {
@@ -404,6 +432,7 @@ async fn main() {
         .route("/api/google", post(google_login))
         .route("/api/verify", post(verify_code))
         .route("/api/version", get(version))
+        .route("/api/search", get(search_users))
         .route("/api/bug", post(report_bug))
         .route("/api/bugs", get(list_bugs))
         .with_state(app);
@@ -681,7 +710,7 @@ async fn handle_socket(socket: WebSocket, app: App) {
                             // arg dạng JSON {color, frame, banner}
                             if let Ok(p) = serde_json::from_str::<Value>(&arg) {
                                 let key = my.to_lowercase();
-                                for field in ["color", "frame", "banner"] {
+                                for field in ["color", "frame", "banner", "avatar"] {
                                     if let Some(v) = p[field].as_str() {
                                         store["accounts"][&key][field] = json!(v);
                                     }

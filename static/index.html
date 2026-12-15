@@ -101,10 +101,10 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <button class="ghost" id="share" hidden title="Chia sẻ màn hình"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 12V8m0 0-2.5 2.5M12 8l2.5 2.5M9 21h6"/></svg></button>
     <button class="danger" id="hang" hidden title="Cúp máy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/><path d="m4 4 16 16"/></svg></button>
   </div>
-  <div style="display:flex;gap:8px;padding:10px 16px 0">
+  <div id="searchrow" style="display:flex;gap:8px;padding:10px 16px 0">
    <input id="searchbox" placeholder="Tìm tin nhắn..." style="flex:1">
    <button id="pinnedbtn" class="ghost" style="background:#3f4248">Tin đã ghim</button></div>
- <div id="msgs"></div><div id="emojibar" hidden style="padding:8px 16px;font-size:22px;cursor:pointer">😀 😂 ❤️ 🔥 👍 🎉 😮 😢 🙏 💯</div><div id="typing"></div>
+ <div id="home"></div><div id="msgs"></div><div id="emojibar" hidden style="padding:8px 16px;font-size:22px;cursor:pointer">😀 😂 ❤️ 🔥 👍 🎉 😮 😢 🙏 💯</div><div id="typing"></div>
   <div id="box" hidden><button id="attach" class="ghost" style="background:#3f4248" title="Gửi ảnh">+</button><input type="file" id="attachfile" accept="image/*" hidden><input id="input" placeholder="Nhắn tin... (Enter để gửi)" autocomplete="off"><button id="emoji" class="ghost" style="background:#3f4248">😀</button><button id="send">Gửi</button></div>
 </main>
 <aside id="members"><h3>Đang online — <span id="count">0</span></h3><div id="mlist"></div></aside>
@@ -119,6 +119,8 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <select id="setframe" style="width:100%;margin:8px 0 14px">
       <option value="none">Không khung</option><option value="gold">Vàng</option>
       <option value="neon">Neon</option><option value="rainbow">Cầu vồng</option></select>
+    <label style="font-size:13px;color:var(--mut)">Ảnh đại diện</label>
+    <div style="margin:8px 0 14px"><input type="file" id="setavatar" accept="image/*" style="width:100%"></div>
     <label style="font-size:13px;color:var(--mut)">Banner hồ sơ</label>
     <div id="banners" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px"></div>
     <button id="savesettings" style="width:100%;justify-content:center;margin-bottom:10px">Lưu cài đặt</button>
@@ -296,11 +298,11 @@ async function auth(){
 $("#enter").onclick=auth;
 $("#pass").onkeydown=e=>{if(e.key==="Enter")auth();};
 function showHome(){
-  channel="home";$("#ctitle").textContent="Bạn bè";$("#box").hidden=true;
+  channel="home";$("#ctitle").textContent="Bạn bè";$("#box").hidden=true;$("#msgs").hidden=true;$("#searchrow").style.display="none";
   document.querySelectorAll(".chan[data-c]").forEach(x=>x.hidden=true);$("#chancats").hidden=true;$("#newchan").hidden=true;
   const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===me.name||f.to===me.name))
     .map(f=>f.from===me.name?f.to:f.from);
-  $("#msgs").innerHTML=`<div style="max-width:640px;margin:48px auto;padding:0 24px">
+  $("#home").hidden=false;$("#home").innerHTML=`<div style="max-width:640px;margin:48px auto;padding:0 24px">
     <img src="/logo.svg" width="72" height="72" style="border-radius:18px" alt="Phonix">
     <h2 style="font-size:28px;margin:16px 0 6px">Chào ${esc(me.name)}</h2>
     <p style="color:var(--mut);line-height:1.6">Kết bạn rồi bấm vào tên bạn để nhắn riêng.
@@ -372,7 +374,7 @@ $("#profile").onclick=e=>{if(e.target.id==="profile")e.target.style.display="non
 let social={servers:[],friends:[]},historyMsgs=[],currentServer=null;
 function sendSocial(type,name){ws.send(JSON.stringify({type,name}));}
 function dmChannel(a,b){return "dm:"+[a,b].sort().join("|");}
-function openChannel(c,title){channel=c;$("#ctitle").textContent=title;$("#msgs").innerHTML="";$("#box").hidden=false;
+function openChannel(c,title){channel=c;$("#ctitle").textContent=title;$("#msgs").innerHTML="";$("#box").hidden=false;$("#msgs").hidden=false;$("#searchrow").style.display="flex";$("#home").hidden=true;
   ws.send(JSON.stringify({type:"social"}));}
 function renderDMs(){
   const my=me.name;
@@ -463,22 +465,42 @@ let pickedBanner=BANNERS[0][1];
 $("#banners").innerHTML=BANNERS.map(([n,g],i)=>
   `<button data-banner="${i}" style="height:44px;background:${g};color:#fff;justify-content:center">${n}</button>`).join("");
 document.querySelectorAll("[data-banner]").forEach(b=>b.onclick=()=>pickedBanner=BANNERS[+b.dataset.banner][1]);
+let pickedAvatar="";
+$("#setavatar").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{
+    const c=document.createElement("canvas");c.width=c.height=128;
+    c.getContext("2d").drawImage(img,0,0,128,128);
+    pickedAvatar=c.toDataURL("image/png");};
+  img.src=URL.createObjectURL(f);};
 $("#savesettings").onclick=()=>{
   sendSocial("update_profile",JSON.stringify({color:$("#setcolor").value,
-    frame:$("#setframe").value,banner:pickedBanner}));
+    frame:$("#setframe").value,banner:pickedBanner,avatar:pickedAvatar}));
   me.color=$("#setcolor").value;me.frame=$("#setframe").value;
   const av=$("#myav");av.style.background=me.color;av.className="av "+me.frame;
   $("#settings").style.display="none";};
-function renderPeople(){
-  const q=($("#friendname").value||"").trim().toLowerCase();
+async function renderPeople(){
+  const q=($("#friendname").value||"").trim();
   if(!q){$("#peoplelist").innerHTML='<p style="color:var(--mut);font-size:14px">Nhập tên rồi bấm Tìm nhé.</p>';return;}
+  $("#peoplelist").innerHTML='<p style="color:var(--mut);font-size:14px">Đang tìm...</p>';
+  let found=[];
+  try{
+    const r=await fetch("/api/search?q="+encodeURIComponent(q));
+    found=(await r.json()).users||[];
+  }catch(e){}
   const pals=new Set(social.friends.filter(f=>f.status==="accepted")
     .flatMap(f=>[f.from,f.to]));
-  $("#peoplelist").innerHTML=users.filter(u=>u.name!==me.name&&(!q||u.name.toLowerCase().includes(q)))
-    .map(u=>`<div class="mem"><span class="av" style="width:32px;height:32px;background:${u.color}">${esc(u.name[0].toUpperCase())}</span>
+  const pending=new Set(social.friends.filter(f=>f.status==="pending").flatMap(f=>[f.from,f.to]));
+  const list=found.filter(u=>u.name!==me.name);
+  $("#peoplelist").innerHTML=list.length?list.map(u=>`<div class="mem">
+      <span class="av ${u.frame||""}" style="width:36px;height:36px;background:${u.color};overflow:hidden">
+      ${u.avatar?`<img src="${u.avatar}" style="width:100%;height:100%;object-fit:cover">`:esc(u.name[0].toUpperCase())}</span>
       ${esc(u.name)}${pals.has(u.name)?'<span style="margin-left:auto;color:var(--mut);font-size:13px">Bạn bè</span>'
-      :`<button data-addfriend="${esc(u.name)}" title="Kết bạn" style="margin-left:auto;padding:4px 12px">+</button>`}</div>`).join("");
-  document.querySelectorAll("[data-addfriend]").forEach(b=>b.onclick=()=>sendSocial("friend_add",b.dataset.addfriend));
+      :pending.has(u.name)?'<span style="margin-left:auto;color:var(--mut);font-size:13px">Đã gửi lời mời</span>'
+      :`<button data-addfriend="${esc(u.name)}" title="Kết bạn" style="margin-left:auto;padding:4px 14px">+</button>`}</div>`).join("")
+    :'<p style="color:var(--mut);font-size:14px">Không tìm thấy tài khoản nào với tên này. Kiểm tra lại chính tả nhé.</p>';
+  document.querySelectorAll("[data-addfriend]").forEach(b=>b.onclick=()=>{
+    sendSocial("friend_add",b.dataset.addfriend);b.textContent="Đã gửi";b.disabled=true;});
 }
 $("#friendsearch").onclick=renderPeople;$("#friendname").onkeydown=e=>{if(e.key==="Enter")renderPeople();};
 $("#settingsbtn").onclick=()=>{$("#settings").style.display="grid";};
