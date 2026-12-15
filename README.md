@@ -2,7 +2,7 @@
 
 Phonix là app nhắn tin viết bằng Rust. Nó chạy trong một file duy nhất, mở lên là có màn hình chào, bấm Install rồi đăng nhập. Toàn bộ app nặng chưa tới 3 MB. Server chạy nền dùng khoảng 5 MB RAM lúc rảnh.
 
-![Logo Phonix](assets/logo.webp)
+<p align="center"><img src="assets/logo.svg" width="160" alt="Logo Phonix"></p>
 
 ## Có gì trong app
 

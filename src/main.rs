@@ -58,7 +58,7 @@ fn data_path() -> std::path::PathBuf {
 fn load_store() -> Value {
     std::fs::read_to_string(data_path())
         .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
         .unwrap_or_else(|| json!({"accounts": {}, "messages": []}))
 }
 
@@ -131,6 +131,44 @@ async fn register(State(app): State<App>, Json(req): Json<AuthReq>) -> impl Into
     (StatusCode::OK, Json(json!({"token": token, "name": name})))
 }
 
+async fn google_login(State(app): State<App>, Json(req): Json<serde_json::Value>) -> impl IntoResponse {
+    let client_id = std::env::var("GOOGLE_CLIENT_ID").unwrap_or_default();
+    if client_id.is_empty() {
+        return (StatusCode::NOT_IMPLEMENTED,
+                Json(json!({"error": "Máy chủ chưa bật đăng nhập Google."})));
+    }
+    let credential = req["credential"].as_str().unwrap_or("").to_string();
+    let info = tokio::task::spawn_blocking(move || {
+        ureq::get(&format!("https://oauth2.googleapis.com/tokeninfo?id_token={credential}"))
+            .call().ok()?.into_string().ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+    }).await.ok().flatten();
+    let Some(info) = info.filter(|i| i["aud"].as_str() == Some(client_id.as_str())
+        && i["email_verified"].as_str() == Some("true")) else {
+        return (StatusCode::UNAUTHORIZED,
+                Json(json!({"error": "Đăng nhập Google không hợp lệ."})));
+    };
+    let email = info["email"].as_str().unwrap_or("").to_lowercase();
+    let key = format!("google:{email}");
+    let display = info["name"].as_str().unwrap_or("").trim().to_string();
+    let display = if display.is_empty() {
+        email.split('@').next().unwrap_or("user").to_string()
+    } else { display.chars().take(24).collect() };
+    {
+        let mut store = app.store.lock().unwrap();
+        if store["accounts"].get(&key).is_none() {
+            store["accounts"][&key] = json!({
+                "name": display, "hash": "", "color": "#5865f2", "frame": "none",
+                "banner": "#2b2d31",
+                "created_at": std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(),
+            });
+            save_store(&store);
+        }
+    }
+    let token = issue_token(&app, &key);
+    (StatusCode::OK, Json(json!({"token": token, "name": display})))
+}
+
 async fn login(State(app): State<App>, Json(req): Json<AuthReq>) -> impl IntoResponse {
     let key = req.username.trim().to_lowercase();
     let now = std::time::SystemTime::now()
@@ -195,6 +233,10 @@ async fn main() {
         .route("/ws", get(ws_handler))
         .route("/api/register", post(register))
         .route("/api/login", post(login))
+        .route("/api/config", get(|| async {
+            Json(json!({"google_client_id": std::env::var("GOOGLE_CLIENT_ID").unwrap_or_default()}))
+        }))
+        .route("/api/google", post(google_login))
         .route("/api/version", get(version))
         .route("/api/bug", post(report_bug))
         .route("/api/bugs", get(list_bugs))
@@ -484,7 +526,7 @@ async fn list_bugs(
 /// Sai checksum thì hủy, giữ nguyên bản cũ. Không bao giờ chạy file chưa kiểm chứng.
 fn check_update() {
     let url = std::env::var("PHONIX_UPDATE_URL").unwrap_or_else(|_| {
-        "https://github.com/phonix-app/phonix/releases/latest/download/update.json".into()
+        "https://github.com/qhuyyyyyy/Phonix-app/releases/latest/download/update.json".into()
     });
     let Ok(resp) = ureq::get(&url).timeout(std::time::Duration::from_secs(8)).call() else {
         return;

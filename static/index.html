@@ -38,7 +38,16 @@ button.ghost{background:#3f4248}button.danger{background:#da373c}
 .dot{width:9px;height:9px;border-radius:50%;background:#23a55a}
 #videos{position:fixed;right:14px;bottom:84px;display:flex;gap:8px;z-index:5}
 #videos video{width:190px;border-radius:10px;background:#000;border:2px solid #3f4248}
-#join{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:9}
+#join{position:fixed;inset:0;display:grid;place-items:center;z-index:9;
+  background:linear-gradient(160deg,#1a1b2e 0%,#232428 55%,#2b1d16 100%)}
+#join::before{content:"";position:absolute;inset:0;background:url(/logo.webp) center/520px no-repeat;
+  opacity:.14;filter:blur(2px)}
+#join .card{position:relative;background:#313338;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.iconbtn{padding:8px;border-radius:8px;color:#b5bac1;background:transparent}
+.iconbtn:hover{color:#fff;background:#3f4248}
+#top{gap:4px;padding:8px 16px}
+#lang{background:#1e1f22!important;color:#b5bac1!important;padding:7px!important;font-size:13px}
+.credit{text-align:center;font-size:12px;color:#949ba4;margin-top:14px}
 .card{background:var(--bg2);padding:26px;border-radius:14px;width:min(380px,92vw)}
 .card h2{margin-bottom:4px}.card p{color:var(--mut);font-size:14px;margin-bottom:14px}
 .card input,.card select{width:100%;padding:11px;margin:6px 0;border-radius:8px;border:0;background:#1e1f22;color:#fff;font-size:15px}
@@ -67,12 +76,12 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
 <main id="main">
   <div id="top"><b id="ctitle"># chung</b><span style="color:var(--mut);font-size:13px">mọi tính năng Pro đều miễn phí</span><div class="sp"></div>
     <select id="lang" title="Ngôn ngữ / Language" style="background:#3f4248;color:#fff;border:0;border-radius:8px;padding:8px"></select>
-    <button class="ghost" id="bug"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="12" rx="4"/><path d="M12 8V5M9 5 7 3M15 5l2-2M8 13H4M20 13h-4M8 18l-3 2M16 18l3 2"/></svg> Báo lỗi</button>
-    <button class="ghost" id="theme"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z"/></svg> Giao diện</button>
-    <button class="ghost" id="call"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg> Gọi thoại</button>
-    <button id="vcall"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg> Facetime</button>
-    <button class="ghost" id="share" hidden>Chia sẻ màn hình</button>
-    <button class="danger" id="hang" hidden>Cúp máy</button>
+    <button class="ghost iconbtn" id="bug" title="Báo lỗi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="12" rx="4"/><path d="M12 8V5M9 5 7 3M15 5l2-2M8 13H4M20 13h-4M8 18l-3 2M16 18l3 2"/></svg></button>
+    <button class="ghost iconbtn" id="theme" title="Giao diện"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z"/></svg></button>
+    <button class="ghost iconbtn" id="call" title="Gọi thoại"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg></button>
+    <button class="ghost iconbtn" id="vcall" title="Facetime"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></button>
+    <button class="ghost" id="share" hidden title="Chia sẻ màn hình"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 12V8m0 0-2.5 2.5M12 8l2.5 2.5M9 21h6"/></svg></button>
+    <button class="danger" id="hang" hidden title="Cúp máy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/><path d="m4 4 16 16"/></svg></button>
   </div>
   <div id="msgs"></div><div id="typing"></div>
   <div id="box"><input id="input" placeholder="Nhắn tin... (Enter để gửi)" autocomplete="off"><button id="send">Gửi</button></div>
@@ -102,6 +111,7 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <div id="wbar" style="height:6px;background:#2b2d31;border-radius:99px;margin:26px 0 10px;overflow:hidden;display:none">
       <div id="wfill" style="height:100%;width:0;background:#e08a3c;transition:width .25s"></div></div>
     <div id="wstatus" style="color:var(--mut);font-size:13px;min-height:18px"></div>
+    <div class="credit" style="margin-bottom:16px">Được phát triển và làm bởi <b style="color:#dbdee1">Quang Huy</b></div>
     <button id="install" style="padding:13px 42px;font-size:16px;border-radius:10px;margin-top:8px">Install</button>
   </div>
 </div>
@@ -123,6 +133,10 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
   <div id="autherr" style="color:#f23f43;font-size:14px;min-height:20px"></div>
   <button id="enter">Đăng nhập</button>
   <button id="toggle" class="ghost" style="background:#3f4248">Chưa có tài khoản? Đăng ký</button>
+  <div style="display:flex;align-items:center;gap:10px;margin:14px 0 4px;color:#949ba4;font-size:12px">
+    <div style="flex:1;height:1px;background:#3f4248"></div>hoặc<div style="flex:1;height:1px;background:#3f4248"></div></div>
+  <div id="gbtn" style="display:grid;place-items:center;min-height:40px"></div>
+  <div class="credit">Phonix được phát triển và làm bởi <b style="color:#dbdee1">Quang Huy</b></div>
   <p style="text-align:center;font-size:12px;margin-top:12px;color:var(--mut)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg> Mật khẩu băm Argon2id, phiên đăng nhập băm SHA-256. Cuộc gọi mã hóa đầu cuối WebRTC.</p>
 </div></div>
 
@@ -311,9 +325,9 @@ function applyLang(){
   const d=I18N[lang];document.documentElement.lang=lang;
   document.dir=lang==="ar"?"rtl":"ltr";
   $("#enter").textContent=authMode==="login"?d.login:d.register;
-  $("#call").lastChild.textContent=" "+d.call;
-  $("#share").textContent=d.share;
-  $("#bug").lastChild.textContent=" "+d.bug;
+  $("#call").title=d.call;
+  $("#share").title=d.share;
+  $("#bug").title=d.bug;
   $("#send").textContent=d.send;
   $("#input").placeholder=d.msg;
   localStorage.setItem("phonix_lang",lang);
@@ -387,13 +401,30 @@ $("#share").onclick=async()=>{
     const old=localStream.getVideoTracks()[0];
     if(old){localStream.removeTrack(old);old.stop();}
     localStream.addTrack(track);addVideo("me",localStream,true);
-    sharing=!sharing;$("#share").textContent=sharing?"Dừng chia sẻ":"Chia sẻ màn hình";
+    sharing=!sharing;$("#share").title=sharing?"Dừng chia sẻ":"Chia sẻ màn hình";$("#share").style.color=sharing?"#23a55a":"";
     track.onended=()=>{if(sharing)$("#share").click();};
   }catch(e){toast("Chưa cấp quyền chia sẻ màn hình.");}};
 $("#hang").onclick=()=>{users.forEach(u=>signal(u.id,"bye"));
   Object.keys(peers).forEach(closePeer);
   if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=null;
   $("#videos").innerHTML="";$("#hang").hidden=true;$("#share").hidden=true;sharing=false;};
+</script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+fetch("/api/config").then(r=>r.json()).then(c=>{
+  if(!c.google_client_id){document.getElementById("gbtn").innerHTML=
+    '<span style="font-size:13px;color:#949ba4">Đăng nhập Google sắp có</span>';return;}
+  const init=()=>{google.accounts.id.initialize({client_id:c.google_client_id,
+    callback:async resp=>{
+      const r=await fetch("/api/google",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({credential:resp.credential})});
+      const d=await r.json();
+      if(d.token){localStorage.setItem("phonix_token",d.token);location.reload();}
+      else document.getElementById("autherr").textContent=d.error||"Đăng nhập Google thất bại.";}});
+    google.accounts.id.renderButton(document.getElementById("gbtn"),
+      {theme:"filled_black",size:"large",text:"continue_with",locale:"vi"});};
+  if(window.google)init();else document.querySelector('script[src*="gsi"]').onload=init;
+});
 </script>
 </body>
 </html>
