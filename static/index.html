@@ -72,7 +72,9 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <button id="addserver" title="Tạo máy chủ" style="background:#5865f2;padding:8px 13px">+</button>
   </div>
   <div id="dmlist"></div>
-  <div style="padding:10px 14px 4px;font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.04em">KÊNH</div>
+  <div id="chancats" hidden>
+  <div style="padding:10px 14px 4px;font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.04em">KÊNH CHỮ</div>
+  </div>
   <div class="chan" data-c="chung" hidden># chung</div>
   <div class="chan" data-c="game" hidden># game</div>
   <div class="chan" data-c="mmo" hidden># mmo</div>
@@ -121,7 +123,12 @@ padding:12px 18px;border-radius:10px;z-index:20;display:none;max-width:90vw;box-
     <button id="friendadd">Kết bạn</button></div>
     <div id="peoplelist" style="margin:14px 0"></div>
     <div id="friendlist" style="margin:14px 0"></div>
-    <h3 style="margin:18px 0 12px">Máy chủ</h3>
+    <h3 style="margin:18px 0 12px">Tạo máy chủ của bạn</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+      <button data-template="Bạn bè" class="ghost" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:14px 6px">Bạn bè</button>
+      <button data-template="Game" class="ghost" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:14px 6px">Game</button>
+      <button data-template="Sở thích" class="ghost" style="background:#2b2d31;color:#dbdee1;justify-content:center;padding:14px 6px">Sở thích</button>
+    </div>
     <div style="display:flex;gap:8px"><input id="servername" placeholder="Tên máy chủ mới" style="flex:1">
     <button id="servercreate">Tạo</button></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input id="joincode" placeholder="Mã mời máy chủ" style="flex:1">
@@ -241,7 +248,7 @@ $("#enter").onclick=auth;
 $("#pass").onkeydown=e=>{if(e.key==="Enter")auth();};
 function showHome(){
   channel="home";$("#ctitle").textContent="Bạn bè";$("#box").hidden=true;
-  document.querySelectorAll(".chan[data-c]").forEach(x=>x.hidden=true);
+  document.querySelectorAll(".chan[data-c]").forEach(x=>x.hidden=true);$("#chancats").hidden=true;
   const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===me.name||f.to===me.name))
     .map(f=>f.from===me.name?f.to:f.from);
   $("#msgs").innerHTML=`<div style="max-width:640px;margin:48px auto;padding:0 24px">
@@ -276,7 +283,7 @@ function connect(){
     else if(m.type==="auth_error"&&m.to===myId){localStorage.removeItem("phonix_token");
       $("#join").style.display="grid";$("#autherr").textContent="Phiên hết hạn, đăng nhập lại nhé.";}
     else if(m.type==="history"&&m.to===myId){
-      m.messages.filter(x=>x.channel===channel).slice(-50).forEach(addMsg);}
+      historyMsgs=m.messages;m.messages.filter(x=>x.channel===channel).slice(-50).forEach(addMsg);renderDMs();}
     else if(m.type==="presence"){users=m.users;renderMembers();}
     else if(m.type==="chat"&&m.channel===channel)addMsg(m);
     else if(m.type==="social"){social=m;renderSocial();}
@@ -313,7 +320,7 @@ function showProfile(u){
     :"—";
   $("#profile").style.display="grid";}
 $("#profile").onclick=e=>{if(e.target.id==="profile")e.target.style.display="none";};
-let social={servers:[],friends:[]};
+let social={servers:[],friends:[]},historyMsgs=[];
 function sendSocial(type,name){ws.send(JSON.stringify({type,name}));}
 function dmChannel(a,b){return "dm:"+[a,b].sort().join("|");}
 function openChannel(c,title){channel=c;$("#ctitle").textContent=title;$("#msgs").innerHTML="";$("#box").hidden=false;
@@ -322,10 +329,15 @@ function renderDMs(){
   const my=me.name;
   const pals=social.friends.filter(f=>f.status==="accepted"&&(f.from===my||f.to===my))
     .map(f=>f.from===my?f.to:f.from);
-  $("#dmlist").innerHTML=pals.map(n=>`<div class="chan" data-side-dm="${esc(n)}"
-    style="display:flex;align-items:center;gap:10px">
-    <span class="av" style="width:32px;height:32px;background:#5865f2;font-size:14px">${esc(n[0].toUpperCase())}</span>
-    <span>${esc(n)}</span></div>`).join("");
+  $("#dmlist").innerHTML=pals.map(n=>{
+    const last=[...historyMsgs].reverse().find(x=>x.channel===dmChannel(my,n));
+    const preview=last?esc(last.text).slice(0,34):"Bắt đầu trò chuyện";
+    const when=last&&last.ts?new Date(last.ts).toLocaleTimeString(lang,{hour:"2-digit",minute:"2-digit"}):"";
+    return `<div class="chan" data-side-dm="${esc(n)}" style="display:flex;align-items:center;gap:10px">
+    <span class="av" style="width:36px;height:36px;background:#5865f2;font-size:15px">${esc(n[0].toUpperCase())}</span>
+    <span style="flex:1;min-width:0"><span style="display:block;color:#dbdee1">${esc(n)}</span>
+    <span style="display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${preview}</span></span>
+    <span style="font-size:11px;color:var(--mut)">${when}</span></div>`;}).join("");
   document.querySelectorAll("[data-side-dm]").forEach(b=>b.onclick=()=>
     openChannel(dmChannel(my,b.dataset.sideDm),"@ "+b.dataset.sideDm));
 }
@@ -365,6 +377,7 @@ function renderSocial(){renderDMs();
     const sv=social.servers.find(x=>x.id===b.dataset.sv);
     if(!sv.members.includes(my))sendSocial("server_join",sv.id);
     $("#social").style.display="none";
+    $("#chancats").hidden=false;
     document.querySelectorAll(".chan[data-c]").forEach(x=>{
       x.hidden=false;x.dataset.c=sv.id+":"+x.dataset.c.split(":").pop();});
     openChannel(sv.id+":chung","# chung · "+sv.name);});
@@ -403,6 +416,8 @@ $("#addserver").onclick=()=>{$("#social").style.display="grid";sendSocial("socia
 $("#friendsbtn").onclick=()=>{$("#social").style.display="grid";sendSocial("social","");renderSocial();renderPeople();};
 $("#friendadd").onclick=()=>{const n=$("#friendname").value.trim();if(n)sendSocial("friend_add",n);$("#friendname").value="";};
 $("#serverjoin").onclick=()=>{const n=$("#joincode").value.trim();if(n)sendSocial("server_join",n);$("#joincode").value="";};
+document.querySelectorAll("[data-template]").forEach(b=>b.onclick=()=>{
+  $("#servername").value="Máy chủ "+b.dataset.template+" của "+me.name;$("#servername").focus();});
 $("#servercreate").onclick=()=>{const n=$("#servername").value.trim();if(n)sendSocial("server_create",n);$("#servername").value="";};
 function renderMembers(){$("#count").textContent=users.length;
   $("#mlist").innerHTML=users.map((u,i)=>`<div class="mem" data-i="${i}" style="cursor:pointer"><div class="av ${u.frame}" style="width:30px;height:30px;background:${u.color}">${esc(u.name[0].toUpperCase())}</div>${esc(u.name)}<span class="dot"></span></div>`).join("");
